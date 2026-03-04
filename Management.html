@@ -1,0 +1,3131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskFlow — Team Task Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0d0f14; --surface:#161820; --surface2:#1e2028; --border:#2a2d3a;
+    --accent:#e8c547; --accent2:#4fd1c5; --text:#eef0f6; --muted:#7a7f94;
+    --red:#f87171; --green:#4ade80; --purple:#a78bfa; --radius:12px;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; }
+
+  /* ── CONFIG SCREEN ── */
+  #configScreen{
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at 30% 50%,#1a1f2e 0%,#0d0f14 70%); position:relative;
+  }
+  #configScreen::before{
+    content:''; position:absolute; inset:0;
+    background:
+      repeating-linear-gradient(0deg,transparent,transparent 40px,rgba(232,197,71,.02) 40px,rgba(232,197,71,.02) 41px),
+      repeating-linear-gradient(90deg,transparent,transparent 40px,rgba(232,197,71,.02) 40px,rgba(232,197,71,.02) 41px);
+  }
+  .config-box{
+    background:var(--surface); border:1px solid var(--border); border-radius:20px;
+    padding:40px; width:100%; max-width:500px; position:relative; z-index:1;
+    box-shadow:0 40px 80px rgba(0,0,0,.5);
+  }
+  .config-logo{ font-family:'DM Serif Display',serif; font-size:28px; color:var(--accent); margin-bottom:6px; }
+  .config-sub{ color:var(--muted); font-size:13px; margin-bottom:28px; line-height:1.6; }
+  .config-step{
+    background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 16px; margin-bottom:16px; font-size:13px; color:var(--muted); line-height:1.7;
+  }
+  .config-step strong{ color:var(--text); }
+  .config-step code{ background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:1px 6px; font-family:'DM Mono',monospace; font-size:11px; color:var(--accent); }
+
+  /* ── LOGIN ── */
+  #loginScreen{
+    min-height:100vh; display:none; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at 30% 50%,#1a1f2e 0%,#0d0f14 70%); position:relative;
+  }
+  #loginScreen::before{
+    content:''; position:absolute; inset:0;
+    background:
+      repeating-linear-gradient(0deg,transparent,transparent 40px,rgba(232,197,71,.02) 40px,rgba(232,197,71,.02) 41px),
+      repeating-linear-gradient(90deg,transparent,transparent 40px,rgba(232,197,71,.02) 40px,rgba(232,197,71,.02) 41px);
+  }
+  .login-box{
+    background:var(--surface); border:1px solid var(--border); border-radius:20px;
+    padding:48px 40px; width:100%; max-width:420px;
+    position:relative; z-index:1; box-shadow:0 40px 80px rgba(0,0,0,.5);
+  }
+  .login-logo{ font-family:'DM Serif Display',serif; font-size:30px; color:var(--accent); margin-bottom:6px; }
+  .login-sub{ color:var(--muted); font-size:14px; margin-bottom:32px; }
+  .login-divider{ display:flex; align-items:center; gap:12px; margin:20px 0; }
+  .login-divider hr{ flex:1; border:none; border-top:1px solid var(--border); }
+  .login-divider span{ font-size:12px; color:var(--muted); white-space:nowrap; }
+  .form-group{ margin-bottom:18px; }
+  label{ display:block; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  input[type=text], input[type=date], select{
+    width:100%; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius);
+    color:var(--text); padding:12px 16px; font-family:'DM Sans',sans-serif; font-size:14px; outline:none; transition:border-color .2s;
+  }
+  input:focus, select:focus{ border-color:var(--accent); }
+  select option{ background:var(--surface2); }
+
+  /* ── BUTTONS ── */
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; padding:12px 24px;
+    border-radius:var(--radius); border:none; font-family:'DM Sans',sans-serif;
+    font-size:14px; font-weight:600; cursor:pointer; transition:all .2s;
+  }
+  .btn-primary{ background:var(--accent); color:#0d0f14; }
+  .btn-primary:hover{ background:#f0d060; transform:translateY(-1px); }
+  .btn-secondary{ background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+  .btn-secondary:hover{ border-color:var(--accent); }
+  .btn-ghost{ background:transparent; color:var(--muted); border:1px solid var(--border); padding:8px 14px; font-size:12px; }
+  .btn-ghost:hover{ color:var(--text); border-color:var(--muted); }
+  .btn-ghost.af{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; transform:none; }
+  .btn-full{ width:100%; justify-content:center; }
+  .error-msg{ color:var(--red); font-size:13px; margin-top:8px; display:none; }
+
+  /* ── MODAL ── */
+  .modal-overlay{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.7);
+    z-index:200; align-items:center; justify-content:center; backdrop-filter:blur(4px);
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal{
+    background:var(--surface); border:1px solid var(--border); border-radius:20px;
+    padding:32px; width:100%; max-width:400px; position:relative;
+    box-shadow:0 40px 80px rgba(0,0,0,.6); animation:popIn .2s ease;
+  }
+  @keyframes popIn{ from{transform:scale(.95);opacity:0} to{transform:scale(1);opacity:1} }
+  .modal-title{ font-family:'DM Serif Display',serif; font-size:20px; margin-bottom:6px; }
+  .modal-sub{ font-size:13px; color:var(--muted); margin-bottom:20px; }
+  .modal-close{
+    position:absolute; top:16px; right:16px; background:var(--surface2);
+    border:1px solid var(--border); border-radius:8px; width:28px; height:28px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:16px; color:var(--muted);
+  }
+  .modal-close:hover{ color:var(--text); }
+
+  /* ── SHELL ── */
+  #app{ display:none; }
+  .topbar{
+    background:var(--surface); border-bottom:1px solid var(--border);
+    padding:14px 32px; display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:100;
+  }
+  .topbar-logo{ font-family:'DM Serif Display',serif; font-size:22px; color:var(--accent); }
+  .topbar-right{ display:flex; align-items:center; gap:12px; }
+  .user-badge{
+    background:var(--surface2); border:1px solid var(--border); border-radius:100px;
+    padding:6px 14px; font-size:13px; display:flex; align-items:center; gap:8px;
+  }
+  .role-pill{ font-size:10px; font-weight:700; font-family:'DM Mono',monospace; padding:2px 7px; border-radius:100px; text-transform:uppercase; letter-spacing:.5px; }
+  .role-pill.admin{ background:rgba(232,197,71,.15); color:var(--accent); border:1px solid rgba(232,197,71,.3); }
+  .role-pill.emp  { background:rgba(79,209,197,.12); color:var(--accent2); border:1px solid rgba(79,209,197,.3); }
+  .role-pill.guest{ background:rgba(167,139,250,.12); color:var(--purple); border:1px solid rgba(167,139,250,.3); }
+  .user-dot{ width:8px; height:8px; border-radius:50%; background:var(--green); }
+  .sync-dot{ width:8px; height:8px; border-radius:50%; background:var(--accent2); animation:pulse 2s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.4} }
+  .tabs{ display:flex; background:var(--surface); border-bottom:1px solid var(--border); padding:0 28px; overflow-x:auto; gap:0; }
+  .tab{
+    padding:13px 20px; font-size:13px; font-weight:500; color:var(--muted);
+    cursor:pointer; border-bottom:3px solid transparent; transition:color .18s, border-color .18s, background .18s;
+    background:none; border-top:none; border-left:none; border-right:none;
+    font-family:'DM Sans',sans-serif; white-space:nowrap; position:relative;
+    letter-spacing:.01em; outline:none;
+  }
+  .tab:hover{ color:var(--text); }
+  .tab.active{
+    color:var(--accent);
+    font-weight:700;
+    border-bottom:3px solid var(--accent);
+    background:rgba(232,197,71,.07);
+    text-shadow:0 0 18px rgba(232,197,71,.55);
+  }
+  .tab:disabled{ opacity:.3; cursor:not-allowed; }
+  /* Schedule & leave views use full viewport width */
+  .main{ padding:28px 32px; max-width:1200px; margin:0 auto; }
+  .main.full-width{ max-width:none; padding:24px 28px; }
+
+  /* ── LAYOUT ── */
+  .section-title{ font-family:'DM Serif Display',serif; font-size:22px; margin-bottom:4px; color:var(--text); }
+  .section-sub{ font-size:13px; color:var(--muted); margin-bottom:20px; }
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:32px; }
+  .grid-3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px; margin-bottom:32px; }
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; }
+  .card-title{ font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:20px; }
+  .tag-list{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; min-height:28px; }
+  .tag{ background:rgba(192,132,252,.1); border:1px solid rgba(192,132,252,.3); border-radius:100px; padding:5px 12px 5px 14px; font-size:12px; font-family:'DM Mono',monospace; display:flex; align-items:center; gap:8px; color:#c084fc; }
+  .tag .del{ cursor:pointer; color:var(--muted); font-size:15px; line-height:1; transition:color .15s; }
+  .tag .del:hover{ color:var(--red); }
+  .input-row{ display:flex; gap:8px; }
+  .input-row input{ flex:1; }
+  .sep{ border:none; border-top:1px solid var(--border); margin:28px 0; }
+
+  /* account rows — admins keep list, employees become tags */
+  .acct-list{ display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .acct-row{ display:flex; align-items:center; justify-content:space-between; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:10px 14px; gap:12px; }
+  .acct-info{ display:flex; align-items:center; gap:10px; flex:1; min-width:0; }
+  .acct-avatar{ width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex-shrink:0; }
+  .acct-avatar.a{ background:rgba(232,197,71,.15); color:var(--accent); border:1px solid rgba(232,197,71,.3); }
+  .acct-avatar.e{ background:rgba(79,209,197,.12); color:var(--accent2); border:1px solid rgba(79,209,197,.3); }
+  .acct-name{ font-size:13px; font-weight:500; }
+  .acct-you{ font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; margin-left:4px; }
+  /* employee tag list — same style as tasks */
+  .emp-tag-list{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; min-height:28px; }
+  .emp-tag{ background:rgba(79,209,197,.08); border:1px solid rgba(79,209,197,.25); border-radius:100px; padding:5px 12px 5px 14px; font-size:12px; font-family:'DM Mono',monospace; display:flex; align-items:center; gap:8px; color:var(--accent2); }
+
+
+  /* assign */
+  .assign-card{ background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:28px; margin-bottom:24px; }
+  .date-range-row{ display:grid; grid-template-columns:1fr auto 1fr; gap:12px; align-items:end; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px; margin-bottom:20px; }
+  .date-range-row .dr-sep{ display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; font-weight:600; }
+  .assign-top-row{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  .emp-cbs{ display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+  .ecb{ display:flex; align-items:center; gap:8px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:8px 14px; cursor:pointer; transition:all .15s; user-select:none; }
+  .ecb:hover{ border-color:var(--accent); }
+  .ecb.sel{ background:rgba(232,197,71,.1); border-color:var(--accent); }
+  .ecb.dis{ opacity:.4; cursor:not-allowed; pointer-events:none; }
+  .cki{ width:16px; height:16px; border-radius:4px; border:1px solid var(--border); background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:10px; transition:all .15s; flex-shrink:0; }
+  .ecb.sel .cki{ background:var(--accent); border-color:var(--accent); color:#0d0f14; }
+
+  /* filter */
+  .fbar{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 20px; margin-bottom:16px; display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap; }
+  .fbar label{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-weight:600; margin-bottom:5px; }
+  .fbar input[type=date], .fbar select{ padding:9px 12px; font-size:13px; width:148px; }
+  .fbar-title{ font-size:13px; font-weight:600; color:var(--text); white-space:nowrap; align-self:center; }
+  .fpresets{ display:flex; gap:6px; flex-wrap:wrap; align-self:flex-end; }
+  .fg{ display:flex; flex-direction:column; }
+
+  /* table */
+  .table-wrap{ overflow-x:auto; border-radius:16px; border:1px solid var(--border); }
+  table{ width:100%; border-collapse:collapse; }
+  th{ background:var(--surface2); padding:14px 20px; text-align:left; font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border); }
+  td{ padding:14px 20px; font-size:14px; border-bottom:1px solid var(--border); vertical-align:top; }
+  tr:last-child td{ border-bottom:none; }
+  tr:hover td{ background:rgba(255,255,255,.02); }
+  .pills{ display:flex; flex-wrap:wrap; gap:6px; }
+  .pill{ background:rgba(192,132,252,.1); border:1px solid rgba(192,132,252,.3); border-radius:100px; padding:3px 10px; font-size:12px; color:#c084fc; font-family:'DM Mono',monospace; }
+  .pill.past{ background:rgba(167,139,250,.1); border-color:rgba(167,139,250,.3); color:var(--purple); }
+  .db{ font-family:'DM Mono',monospace; font-size:12px; color:var(--muted); }
+  .badge-past  { background:rgba(167,139,250,.1); border:1px solid rgba(167,139,250,.3); color:var(--purple); font-size:11px; font-family:'DM Mono',monospace; padding:2px 7px; border-radius:100px; margin-left:5px; }
+  .badge-today { background:rgba(192,132,252,.1); border:1px solid rgba(192,132,252,.3); color:#c084fc;      font-size:11px; font-family:'DM Mono',monospace; padding:2px 7px; border-radius:100px; margin-left:5px; }
+  .badge-future{ background:rgba(79,209,197,.1);  border:1px solid rgba(79,209,197,.3);  color:var(--accent2); font-size:11px; font-family:'DM Mono',monospace; padding:2px 7px; border-radius:100px; margin-left:5px; }
+
+  /* stats */
+  .hist-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+  .count-badge{ background:var(--surface2); border:1px solid var(--border); border-radius:100px; padding:4px 12px; font-size:12px; font-family:'DM Mono',monospace; color:var(--muted); }
+  .stats-row{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-bottom:20px; }
+  .stat-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center; }
+  .stat-num{ font-family:'DM Serif Display',serif; font-size:30px; color:var(--accent); margin-bottom:4px; }
+  .stat-lbl{ font-size:12px; color:var(--muted); }
+
+  /* emp cards */
+  #empView{ display:none; }
+  .emp-hdr{ margin-bottom:24px; }
+  .emp-hdr h2{ font-family:'DM Serif Display',serif; font-size:28px; margin-bottom:4px; }
+  .emp-hdr p{ color:var(--muted); font-size:14px; }
+  .guest-banner{ background:rgba(167,139,250,.08); border:1px solid rgba(167,139,250,.3); border-radius:12px; padding:12px 18px; margin-bottom:20px; font-size:13px; color:var(--purple); display:flex; align-items:center; gap:8px; }
+  .sub-tabs{ display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
+  .stab{ padding:8px 18px; border-radius:100px; font-size:13px; font-weight:500; font-family:'DM Sans',sans-serif; cursor:pointer; transition:all .2s; border:1px solid var(--border); background:var(--surface2); color:var(--muted); }
+  .stab:hover{ color:var(--text); }
+  .stab.active{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); }
+  .cards-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:20px; }
+  .tcard{ background:var(--surface); border:1px solid var(--border); border-radius:20px; overflow:hidden; transition:transform .2s,box-shadow .2s; }
+  .tcard:hover{ transform:translateY(-3px); box-shadow:0 20px 40px rgba(0,0,0,.3); }
+  .tcard.past{ border-color:rgba(167,139,250,.2); opacity:.85; }
+  .tcard-hd{ background:var(--surface2); padding:20px; border-bottom:1px solid var(--border); display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .tcard-name{ font-weight:600; font-size:16px; margin-bottom:6px; }
+  .tcard-date{ font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); margin-top:2px; display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+  .tcard-bd{ padding:20px; }
+  .asgn-lbl{ font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; }
+  .asgn-grid{ display:flex; flex-wrap:wrap; gap:8px; }
+  .aname{ background:var(--surface2); border:1px solid var(--border); border-radius:100px; padding:5px 12px; font-size:13px; display:flex; align-items:center; gap:6px; }
+  .aname.me{ background:rgba(232,197,71,.1); border-color:rgba(232,197,71,.4); color:var(--accent); font-weight:600; }
+  .me-dot{ width:6px; height:6px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+  .tbadge{ font-size:11px; font-weight:600; font-family:'DM Mono',monospace; padding:4px 10px; border-radius:100px; background:rgba(192,132,252,.1); border:1px solid rgba(192,132,252,.3); color:#c084fc; white-space:nowrap; }
+  .tbadge.past{ background:rgba(167,139,250,.1); border-color:rgba(167,139,250,.3); color:var(--purple); }
+  .empty{ text-align:center; padding:60px 20px; color:var(--muted); grid-column:1/-1; }
+  .empty .ico{ font-size:48px; margin-bottom:16px; }
+  .empty h3{ font-size:18px; color:var(--text); margin-bottom:8px; }
+
+  /* loading */
+  .loading-overlay{ position:fixed; inset:0; background:rgba(13,15,20,.8); z-index:300; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; backdrop-filter:blur(4px); }
+  .spinner{ width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin{ to{transform:rotate(360deg)} }
+  .loading-text{ font-size:14px; color:var(--muted); }
+
+  .toast{ position:fixed; bottom:24px; right:24px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 20px; font-size:14px; z-index:9999; animation:sli .3s ease; box-shadow:0 10px 30px rgba(0,0,0,.3); max-width:300px; }
+  .toast.err{ border-color:rgba(248,113,113,.4); color:var(--red); }
+  @keyframes sli{ from{transform:translateX(100px);opacity:0} to{transform:translateX(0);opacity:1} }
+
+  /* ── SCHEDULE TABLE ── */
+  #scheduleView{ display:none; }
+  #leaveView{ display:none; }
+  .sched-nav{ display:flex; align-items:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+  .sched-nav h2{ font-family:'DM Serif Display',serif; font-size:24px; flex:1; }
+  .month-picker{ display:flex; align-items:center; gap:8px; }
+  .month-picker input[type=month]{ background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); color:var(--text); padding:8px 14px; font-family:'DM Sans',sans-serif; font-size:13px; outline:none; transition:border-color .2s; }
+  .month-picker input[type=month]:focus{ border-color:var(--accent); }
+
+  /* week block wrapper */
+  .week-block{ margin-bottom:28px; }
+  .week-block-label{ font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .week-block-label span{ background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:2px 8px; }
+  .sched-outer{ overflow-x:auto; border-radius:14px; border:1px solid var(--border); }
+
+  /* bulk modal extras */
+  .bulk-week-tabs{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .bwt{ padding:5px 13px; border-radius:100px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:var(--muted); transition:all .15s; font-family:'DM Sans',sans-serif; }
+  .bwt:hover{ color:var(--text); border-color:var(--muted); }
+  .bwt.active{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .bulk-mode-tabs{ display:flex; gap:8px; margin-bottom:14px; }
+  .bulk-mode-tab{ flex:1; padding:8px; text-align:center; border-radius:var(--radius); font-size:13px; font-weight:500; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:var(--muted); transition:all .15s; }
+  .bulk-mode-tab.active{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); font-weight:700; }
+
+  /* day-of-week checkboxes for shift mode */
+  .bulk-day-checks{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .bdc{ display:inline-flex; align-items:center; gap:5px; padding:4px 12px; border-radius:100px; font-size:12px; font-family:'DM Mono',monospace; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:#ffffff; transition:all .15s; user-select:none; }
+  .bdc:hover{ border-color:var(--accent); }
+  .bdc.on{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .bdc.sun{ border-color:rgba(248,113,113,.25); }
+  .bdc.sun.on{ background:rgba(248,113,113,.15); border-color:var(--red); color:var(--red); }
+  .bdc.sat{ border-color:rgba(96,165,250,.25); }
+  .bdc.sat.on{ background:rgba(96,165,250,.15); border-color:#60a5fa; color:#60a5fa; }
+
+  /* day-of-week pills for dayoff mode */
+  .bulk-dow-pills{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .bdp{ display:inline-flex; align-items:center; gap:5px; padding:6px 16px; border-radius:100px; font-size:13px; font-weight:500; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:#ffffff; transition:all .15s; user-select:none; font-family:'DM Sans',sans-serif; }
+  .bdp:hover{ border-color:rgba(249,168,212,.5); }
+  .bdp.on{ background:rgba(249,168,212,.1); border-color:rgba(249,168,212,.5); color:#f9a8d4; font-weight:600; }
+  .bdp.sun{ border-color:rgba(248,113,113,.25); }
+  .bdp.sun.on{ background:rgba(248,113,113,.12); border-color:var(--red); color:var(--red); }
+  .bdp.sat{ border-color:rgba(96,165,250,.25); }
+  .bdp.sat.on{ background:rgba(96,165,250,.12); border-color:#60a5fa; color:#60a5fa; }
+
+  /* multi-week select — active week pill */
+  .bwt.active{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); font-weight:700; }
+
+  /* color-coded name pills (admin only) — shift colors */
+  .sched-name-pill.shift-c0{ background:rgba(79,209,197,.12); border-color:rgba(79,209,197,.35); color:var(--accent2); }
+  .sched-name-pill.shift-c1{ background:rgba(167,139,250,.12); border-color:rgba(167,139,250,.35); color:var(--purple); }
+  .sched-name-pill.shift-c2{ background:rgba(251,191,36,.12); border-color:rgba(251,191,36,.35); color:#fbbf24; }
+  .sched-name-pill.shift-c3{ background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.35); color:#34d399; }
+  .sched-name-pill.shift-c4{ background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.35); color:var(--red); }
+  .sched-name-pill.shift-c5{ background:rgba(96,165,250,.12); border-color:rgba(96,165,250,.35); color:#60a5fa; }
+  .sched-name-pill.shift-dayoff{ background:rgba(249,168,212,.1); border-color:rgba(249,168,212,.35); color:#f9a8d4; }
+  .sched-name-pill.shift-leave{ background:rgba(192,132,252,.1); border-color:rgba(192,132,252,.35); color:#c084fc; }
+  .sched-name-pill.shift-sick{ background:rgba(251,146,60,.1); border-color:rgba(251,146,60,.35); color:#fb923c; }
+  .sched-name-pill.shift-halfday{ background:rgba(163,230,53,.1); border-color:rgba(163,230,53,.35); color:#a3e635; }
+  /* leave type badge on chips */
+  .leave-type-tag{ display:inline-block; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; padding:1px 5px; border-radius:4px; margin-left:4px; vertical-align:middle; }
+  .leave-type-tag.pal{ background:rgba(192,132,252,.2); color:#c084fc; }
+  .leave-type-tag.sl{  background:rgba(251,146,60,.2);  color:#fb923c; }
+  .leave-type-tag.hd{  background:rgba(163,230,53,.2);  color:#a3e635; }
+  /* Legend */
+  .sched-color-legend{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; align-items:center; }
+  .scl-item{ display:inline-flex; align-items:center; gap:5px; font-size:10px; font-family:'DM Mono',monospace; padding:2px 8px; border-radius:100px; border:1px solid; opacity:.9; }
+  .scl-sep{ display:inline-block; width:1px; height:14px; background:var(--border); margin:0 4px; }
+
+  /* schedule table */
+  .sched-table{ border-collapse:collapse; width:100%; }
+  .sched-table th{
+    background:var(--surface2); padding:8px 10px; font-size:10px; font-weight:700;
+    color:var(--muted); text-transform:uppercase; letter-spacing:.5px;
+    border-bottom:1px solid var(--border); border-right:1px solid var(--border);
+    text-align:center; white-space:nowrap; min-width:130px;
+  }
+  .sched-table th.th-label{ text-align:left; min-width:175px; position:sticky; left:0; z-index:2; background:var(--surface2); border-right:2px solid var(--border); }
+  .sched-table th.sun{ color:var(--red); background:rgba(248,113,113,.07); }
+  .sched-table th.sat{ color:#60a5fa; background:rgba(96,165,250,.05); }
+  .sched-table th.today-col{ background:rgba(232,197,71,.1); color:var(--accent); }
+  .sched-table th .th-date{ font-size:14px; font-weight:800; }
+  .sched-table th .th-day{ font-size:10px; margin-top:2px; opacity:.85; text-transform:capitalize; letter-spacing:.3px; }
+
+  .sched-table td{
+    padding:6px 8px; font-size:12px; border-bottom:1px solid var(--border);
+    border-right:1px solid var(--border); vertical-align:middle; min-width:130px;
+    text-align:center;
+  }
+  .sched-table td .cell-names{ justify-content:center; }
+  .sched-table td .sched-add-btn{ margin:4px auto 0; display:flex; }
+  .sched-table td.td-label{
+    font-weight:700; font-size:11px; white-space:nowrap; color:var(--text);
+    background:var(--surface2); position:sticky; left:0; z-index:1;
+    border-right:2px solid var(--border); padding:8px 12px;
+    text-align:left; vertical-align:middle;
+  }
+  .sched-table td.today-col{ background:rgba(232,197,71,.04); }
+  .sched-table tr:last-child td{ border-bottom:none; }
+  .sched-table tr.row-dayoff td.td-label{ color:#f9a8d4; }
+  .sched-table tr.row-dayoff td{ background:rgba(249,168,212,.04); }
+  .sched-table tr.row-leave td.td-label{ color:#c084fc; }
+  .sched-table tr.row-leave td{ background:rgba(192,132,252,.04); }
+  .sched-table tr.row-sick td.td-label{ color:#fb923c; }
+  .sched-table tr.row-sick td{ background:rgba(251,146,60,.04); }
+  .sched-table tr.row-halfday td.td-label{ color:#a3e635; }
+  .sched-table tr.row-halfday td{ background:rgba(163,230,53,.04); }
+  .sched-table tr.row-header td{ background:rgba(74,222,128,.06); }
+  .sched-table tr.row-header td.td-label{ color:var(--green); font-size:10px; letter-spacing:.5px; }
+
+  /* date inputs — force white text and white calendar icon */
+  input[type=date], input[type=month]{
+    color-scheme: dark !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+  }
+  input[type=date]::-webkit-datetime-edit,
+  input[type=month]::-webkit-datetime-edit{ color:#ffffff !important; }
+  input[type=date]::-webkit-datetime-edit-fields-wrapper,
+  input[type=month]::-webkit-datetime-edit-fields-wrapper{ color:#ffffff !important; }
+  input[type=date]::-webkit-datetime-edit-text,
+  input[type=date]::-webkit-datetime-edit-month-field,
+  input[type=date]::-webkit-datetime-edit-day-field,
+  input[type=date]::-webkit-datetime-edit-year-field,
+  input[type=month]::-webkit-datetime-edit-text,
+  input[type=month]::-webkit-datetime-edit-month-field,
+  input[type=month]::-webkit-datetime-edit-year-field{ color:#ffffff !important; }
+  input[type=date]::-webkit-calendar-picker-indicator,
+  input[type=month]::-webkit-calendar-picker-indicator{
+    filter: brightness(0) invert(1) !important;
+    cursor: pointer;
+    opacity: 0.85;
+  }
+  input[type=date]::-webkit-calendar-picker-indicator:hover,
+  input[type=month]::-webkit-calendar-picker-indicator:hover{ opacity:1; }
+
+  /* name pills in schedule cells — compact tag style, 3 per row */
+  .cell-names{ display:flex; flex-wrap:wrap; gap:4px; align-items:flex-start; padding:2px 0; }
+  .sched-name-pill{
+    display:inline-flex; align-items:center; gap:4px;
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:100px; padding:2px 9px;
+    font-size:10px; font-family:'DM Mono',monospace;
+    white-space:nowrap; cursor:default; line-height:1.5;
+    transition:all .15s;
+    flex: 0 0 calc(33.333% - 3px);
+    min-width:0; max-width:calc(33.333% - 3px);
+    overflow:hidden; text-overflow:ellipsis;
+    justify-content:center; text-align:center;
+    box-sizing:border-box;
+  }
+  .sched-name-pill.mine{
+    background:rgba(232,197,71,.12); border-color:rgba(232,197,71,.35);
+    color:var(--accent);
+  }
+  .sched-name-pill.editable{ cursor:pointer; }
+  .sched-name-pill.editable:hover{
+    border-color:rgba(248,113,113,.5); color:var(--red);
+    background:rgba(248,113,113,.08);
+  }
+  .sched-name-pill .px{ font-size:10px; opacity:.35; margin-left:1px; line-height:1; flex-shrink:0; }
+  .sched-name-pill.editable:hover .px{ opacity:.8; }
+  .sched-add-btn{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:16px; height:16px; border-radius:4px; background:var(--surface2);
+    border:1px dashed var(--border); color:var(--muted); font-size:12px;
+    cursor:pointer; transition:all .15s; margin-top:2px; flex-shrink:0;
+  }
+  .sched-add-btn:hover{ border-color:var(--accent); color:var(--accent); background:rgba(232,197,71,.1); }
+
+  /* pre-approved leaves — list view */
+  .leave-list-table{ width:100%; border-collapse:collapse; }
+  .leave-list-table th{ background:rgba(167,139,250,.12); color:var(--purple); padding:10px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; border-bottom:1px solid rgba(167,139,250,.2); text-align:left; }
+  .leave-list-table td{ padding:12px 16px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; }
+  .leave-list-table tr:last-child td{ border-bottom:none; }
+  .leave-list-table tr:hover td{ background:rgba(167,139,250,.04); }
+  .leave-date-chip{ display:inline-block; background:rgba(167,139,250,.12); border:1px solid rgba(167,139,250,.3); color:var(--purple); border-radius:6px; padding:2px 8px; font-size:11px; font-family:'DM Mono',monospace; margin:2px 3px 2px 0; white-space:nowrap; }
+  .leave-date-chip.removable{ cursor:pointer; }
+  .leave-date-chip.removable:hover{ background:rgba(248,113,113,.15); border-color:rgba(248,113,113,.4); color:var(--red); }
+  .leave-emp-avatar{ width:32px; height:32px; border-radius:50%; background:rgba(167,139,250,.15); border:1px solid rgba(167,139,250,.3); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:var(--purple); flex-shrink:0; }
+
+  /* ── yearly leave planner ── */
+  .yl-month-pills{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px; }
+  .yl-mp{ padding:5px 14px; border-radius:100px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:#fff; transition:all .15s; user-select:none; font-family:'DM Sans',sans-serif; }
+  .yl-mp:hover{ border-color:rgba(192,132,252,.5); }
+  .yl-mp.on{ background:rgba(192,132,252,.12); border-color:rgba(192,132,252,.5); color:#c084fc; font-weight:700; }
+
+  .yl-month-block{ margin-bottom:18px; border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .yl-month-hdr{ background:var(--surface2); padding:8px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); }
+  .yl-month-hdr-name{ font-size:13px; font-weight:700; color:#c084fc; letter-spacing:.3px; }
+  .yl-month-hdr-actions{ display:flex; gap:6px; }
+  .yl-hdr-btn{ font-size:10px; padding:3px 9px; border-radius:100px; cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--muted); transition:all .15s; font-family:'DM Sans',sans-serif; }
+  .yl-hdr-btn:hover{ border-color:rgba(192,132,252,.4); color:#c084fc; }
+
+  .yl-cal-wrap{ padding:10px; }
+  .yl-day-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .yl-dow-hdr{ text-align:center; font-size:9px; font-weight:700; text-transform:uppercase; padding:4px 0 6px; letter-spacing:.3px; }
+  .yl-dow-hdr.sat{ color:var(--muted); }
+  .yl-dow-hdr.sun{ color:#f87171; }
+  .yl-dow-hdr:not(.sat):not(.sun){ color:var(--muted); }
+  .yl-day{ text-align:center; padding:7px 3px; font-size:11px; font-family:'DM Mono',monospace; cursor:pointer; border:1px solid transparent; border-radius:6px; transition:all .12s; color:#fff; user-select:none; line-height:1; }
+  .yl-day:hover:not(.empty):not(.existing){ background:rgba(192,132,252,.1); border-color:rgba(192,132,252,.3); }
+  .yl-day.on{ background:rgba(192,132,252,.18); border-color:rgba(192,132,252,.5); color:#c084fc; font-weight:700; }
+  .yl-day.empty{ cursor:default; visibility:hidden; }
+  .yl-day.sun{ color:#f87171; }
+  .yl-day.sat{ color:#fff; }
+  .yl-day.on.sun{ background:rgba(248,113,113,.18); border-color:rgba(248,113,113,.55); color:#f87171; font-weight:700; }
+  .yl-day.on.sat{ background:rgba(192,132,252,.18); border-color:rgba(192,132,252,.5); color:#c084fc; font-weight:700; }
+  .yl-day.existing{ opacity:.32; cursor:not-allowed; font-style:italic; }
+
+  /* leave quota bar */
+  .yl-quota-bar{ display:flex; gap:14px; margin-bottom:14px; flex-wrap:wrap; }
+  .yl-quota{ flex:1; min-width:140px; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:10px 14px; }
+  .yl-quota-label{ font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:6px; }
+  .yl-quota-nums{ font-size:13px; font-weight:700; font-family:'DM Mono',monospace; margin-bottom:6px; }
+  .yl-quota-track{ height:6px; border-radius:3px; background:var(--border); overflow:hidden; }
+  .yl-quota-fill{ height:100%; border-radius:3px; transition:width .3s; }
+  .yl-quota-fill.vl{ background:linear-gradient(90deg,#c084fc,#a855f7); }
+  .yl-quota-fill.sl{ background:linear-gradient(90deg,#fb923c,#ef4444); }
+  .yl-quota-fill.over{ background:#ef4444; }
+
+  /* bulk delete leave modal */
+  .bl-emp-row{ display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--border); gap:12px; }
+  .bl-emp-row:last-child{ border-bottom:none; }
+  .bl-emp-info{ display:flex; align-items:center; gap:10px; }
+  .bl-del-btn{ font-size:11px; padding:4px 12px; border-radius:100px; cursor:pointer; border:1px solid rgba(248,113,113,.3); background:rgba(248,113,113,.08); color:var(--red); font-family:'DM Sans',sans-serif; transition:all .15s; white-space:nowrap; }
+  .bl-del-btn:hover{ background:rgba(248,113,113,.18); border-color:var(--red); }
+
+  /* ── SOFT SKILLS ── */
+  .sk-half-tabs{ display:flex; gap:6px; }
+  .sk-htab{ padding:7px 18px; border-radius:100px; font-size:12px; font-weight:600; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:var(--muted); transition:all .15s; font-family:'DM Sans',sans-serif; }
+  .sk-htab:hover{ border-color:var(--accent); color:var(--accent); }
+  .sk-htab.active{ background:rgba(232,197,71,.12); border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .sk-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; padding:20px 0; }
+  @media(max-width:900px){ .sk-grid{ grid-template-columns:1fr 1fr; } }
+  @media(max-width:560px){ .sk-grid{ grid-template-columns:1fr; } }
+  .sk-card{ background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+  .sk-card-hdr{ background:var(--surface2); padding:10px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .sk-card-month{ font-size:13px; font-weight:700; color:var(--text); letter-spacing:.3px; }
+  .sk-card-badge{ font-size:10px; font-family:'DM Mono',monospace; color:var(--muted); }
+  .sk-rows{ display:flex; flex-direction:column; gap:0; }
+  .sk-row{ display:flex; flex-direction:column; border-bottom:1px solid var(--border); }
+  .sk-row:last-child{ border-bottom:none; }
+  .sk-row-lbl{ font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); padding:6px 12px 2px; }
+  .sk-textarea{ width:100%; background:transparent; border:none; outline:none; resize:none; font-family:'DM Sans',sans-serif; font-size:12px; color:var(--text); padding:4px 12px 10px; line-height:1.6; min-height:56px; box-sizing:border-box; }
+  .sk-textarea:focus{ background:rgba(232,197,71,.03); }
+  .sk-textarea[readonly]{ cursor:default; color:var(--text); }
+  .sk-textarea::placeholder{ color:var(--muted); opacity:.5; }
+
+  /* assign modal for schedule */
+  .emp-check-grid{ display:flex; flex-wrap:wrap; gap:8px; max-height:300px; overflow-y:auto; padding:4px 0; }
+  .ecc{ display:flex; align-items:center; gap:8px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); padding:7px 12px; cursor:pointer; transition:all .15s; user-select:none; font-size:13px; }
+  .ecc:hover{ border-color:var(--accent); }
+  .ecc.on{ background:rgba(232,197,71,.1); border-color:var(--accent); color:var(--accent); font-weight:500; }
+  .ecc.disabled-shift{
+    opacity:.38; cursor:not-allowed; pointer-events:none;
+    background:rgba(248,113,113,.05); border-color:rgba(248,113,113,.2);
+  }
+  .ecc.pp-maxed{
+    opacity:.3; cursor:not-allowed; pointer-events:none;
+  }
+  .ecc.disabled-shift .ck{ background:rgba(248,113,113,.1); border-color:rgba(248,113,113,.3); }
+  .shift-label-badge{ font-size:9px; font-family:'DM Mono',monospace; background:rgba(248,113,113,.12); border:1px solid rgba(248,113,113,.25); color:var(--red); border-radius:100px; padding:1px 5px; margin-left:2px; white-space:nowrap; }
+  .ecc .ck{ width:14px; height:14px; border-radius:3px; border:1px solid var(--border); background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:9px; flex-shrink:0; }
+  .ecc.on .ck{ background:var(--accent); border-color:var(--accent); color:#0d0f14; }
+
+  /* bulk assign modal extras */
+  @media(max-width:800px){
+    .grid-2,.grid-3{ grid-template-columns:1fr }
+    .assign-top-row{ grid-template-columns:1fr }
+    .date-range-row{ grid-template-columns:1fr }
+    .date-range-row .dr-sep{ display:none }
+    .main{ padding:16px }
+    .tabs{ padding:0 12px }
+    .topbar{ padding:12px 16px }
+    .fbar input[type=date],.fbar select{ width:100% }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">Connecting…</div>
+</div>
+
+<!-- ── CONFIG SCREEN ── -->
+<div id="configScreen" style="display:none;">
+  <div class="config-box">
+    <div class="config-logo">TaskFlow</div>
+    <div class="config-sub">Connect your Supabase project to get started. This only needs to be done once.</div>
+
+    <div class="config-step">
+      <strong>Step 1</strong> — Go to your <strong>Supabase Dashboard</strong> → <strong>SQL Editor</strong> and run the <code>schema.sql</code> file provided.
+    </div>
+    <div class="config-step">
+      <strong>Step 2</strong> — Go to <strong>Settings → API</strong> and copy your <strong>Project URL</strong> and <strong>anon public key</strong>.
+    </div>
+    <div class="config-step">
+      <strong>Step 3</strong> — Paste them below and click Connect.
+    </div>
+
+    <div class="form-group" style="margin-top:24px;">
+      <label>Supabase Project URL</label>
+      <input type="text" id="cfgUrl" placeholder="https://xxxxxxxxxxxx.supabase.co">
+    </div>
+    <div class="form-group">
+      <label>Supabase Anon Key</label>
+      <input type="text" id="cfgKey" placeholder="eyJhbGciOiJIUzI1NiIs…">
+      <div class="error-msg" id="cfgError">Could not connect. Check your URL and key.</div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="saveConfig()">Connect to Supabase</button>
+  </div>
+</div>
+
+<!-- ── LOGIN ── -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">TaskFlow</div>
+    <div class="login-sub">Sign in to view or manage tasks</div>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="loginName" placeholder="Enter your name…" autocomplete="off">
+      <div class="error-msg" id="loginError">Name not found. Check spelling or contact your admin.</div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="doLogin()" style="margin-bottom:14px;">Sign In</button>
+    <div class="login-divider"><hr><span>or browse without an account</span><hr></div>
+    <button class="btn btn-secondary btn-full" onclick="guestLogin()">👁 View as Guest</button>
+    <div style="margin-top:16px;text-align:center;">
+      <button class="btn btn-ghost" onclick="resetConfig()" style="font-size:11px;padding:6px 12px;">⚙ Change Supabase Config</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-logo">TaskFlow</div>
+    <div class="topbar-right">
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);">
+        <div class="sync-dot"></div> Live
+      </div>
+      <div class="user-badge">
+        <div class="user-dot"></div>
+        <span id="curUserDisp">—</span>
+        <span class="role-pill" id="rolePill">—</span>
+      </div>
+      <button class="btn btn-secondary" onclick="logout()" style="padding:8px 16px;font-size:13px;">Sign Out</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab" id="tabAdmin" onclick="switchTab('admin')">⚙ Admin</button>
+    <button class="tab active" id="tabEmp" onclick="switchTab('employee')">👥 Team View</button>
+    <button class="tab" id="tabSched" onclick="switchTab('schedule')">📆 Schedule</button>
+    <button class="tab" id="tabLeave" onclick="switchTab('leave')">🌴 Pre-Approved Leaves</button>
+    <button class="tab" id="tabSkills" onclick="switchTab('skills')">🧠 Soft Skills</button>
+  </div>
+
+  <!-- ADMIN -->
+  <div id="adminView" class="main" style="display:none;">
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title">🔑 Admin Accounts</div>
+        <div class="input-row">
+          <input type="text" id="adminInput" placeholder="New admin name…" onkeydown="if(event.key==='Enter')addAdmin()">
+          <button class="btn btn-primary" onclick="addAdmin()">Add</button>
+        </div>
+        <div class="acct-list" id="adminList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">👤 Employee Accounts</div>
+        <div class="input-row">
+          <input type="text" id="empInput" placeholder="New employee name…" onkeydown="if(event.key==='Enter')addEmployee()">
+          <button class="btn btn-primary" onclick="addEmployee()">Add</button>
+        </div>
+        <div class="emp-tag-list" id="empList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 Task Types</div>
+        <div class="input-row">
+          <input type="text" id="taskInput" placeholder="Task name (SDP, Delta…)" onkeydown="if(event.key==='Enter')addTask()">
+          <button class="btn btn-primary" onclick="addTask()">Add</button>
+        </div>
+        <div class="tag-list" id="taskList"></div>
+      </div>
+    </div>
+
+    <hr class="sep">
+
+    <div class="assign-card">
+      <div class="section-title">Assign Task</div>
+      <div class="section-sub">Choose a task, set the duty date range, then select employees.</div>
+      <div class="assign-top-row" style="margin-bottom:16px;">
+        <div>
+          <label>Task</label>
+          <select id="assignTask" style="margin-top:8px;"><option value="">— Choose task —</option></select>
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button class="btn btn-primary" onclick="doAssign()" style="width:100%;justify-content:center;">Assign Employees</button>
+        </div>
+      </div>
+      <label style="margin-bottom:10px;display:block;">Date of Duty Range</label>
+      <div class="date-range-row">
+        <div class="fg"><label>Start Date</label><input type="date" id="dutyFrom" style="margin-top:6px;"></div>
+        <div class="dr-sep">→</div>
+        <div class="fg"><label>End Date</label><input type="date" id="dutyTo" style="margin-top:6px;"></div>
+      </div>
+      <label>Select Employees</label>
+      <div class="emp-cbs" id="empCbs" style="margin-top:8px;"></div>
+    </div>
+
+    <hr class="sep">
+
+    <div class="hist-header">
+      <div>
+        <div class="section-title">📅 Task Assignments History</div>
+        <div class="section-sub">All assignments — filter by date range, task, or employee.</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="count-badge" id="histCount">0 records</span>
+        <button id="bulkDeleteTasksBtn" class="btn" onclick="openBulkDeleteTasksModal()"
+          style="display:none;padding:7px 14px;font-size:12px;background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.3);">
+          🗑 Delete Past Tasks
+        </button>
+      </div>
+    </div>
+    <div class="stats-row" id="histStats"></div>
+    <div class="fbar">
+      <span class="fbar-title">🔍 Filter</span>
+      <div class="fg"><label>Duty From</label><input type="date" id="hFrom"></div>
+      <div class="fg"><label>Duty To</label><input type="date" id="hTo"></div>
+      <div class="fg"><label>Task</label><select id="hTask" style="width:130px;"><option value="">All</option></select></div>
+      <div class="fg"><label>Employee</label><select id="hEmp" style="width:130px;"><option value="">All</option></select></div>
+      <div class="fpresets">
+        <button class="btn btn-ghost af" id="hpAll"  onclick="hPreset('all')">All</button>
+        <button class="btn btn-ghost"    id="hpWeek" onclick="hPreset('week')">This Week</button>
+        <button class="btn btn-ghost"    id="hpMo"   onclick="hPreset('month')">This Month</button>
+        <button class="btn btn-ghost"    id="hp7"    onclick="hPreset('7')">Last 7 Days</button>
+        <button class="btn btn-ghost"    id="hp30"   onclick="hPreset('30')">Last 30 Days</button>
+      </div>
+      <button class="btn btn-ghost" onclick="hClear()">Clear</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>Duty Date Range</th><th>Date Assigned</th><th>Assigned Employees</th></tr></thead>
+        <tbody id="histTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- EMPLOYEE/GUEST VIEW -->
+  <div id="empView" class="main">
+    <div class="emp-hdr">
+      <h2 id="empGreet">Hello! 👋</h2>
+      <p>All task assignments across the team.</p>
+    </div>
+    <div class="guest-banner" id="guestBanner" style="display:none;">
+      👁 You're viewing as a guest. Sign in with your name for a personalised view.
+    </div>
+    <div class="sub-tabs">
+      <button class="stab active" id="stCur"  onclick="switchSub('current')">📌 Current &amp; Upcoming</button>
+      <button class="stab"        id="stHist" onclick="switchSub('history')">🕓 Previous Tasks</button>
+    </div>
+    <div class="cards-grid" id="empCards"></div>
+  </div>
+</div>
+
+  <!-- SCHEDULE VIEW — monthly, split by week -->
+  <div id="scheduleView" class="main full-width" style="display:none;">
+    <div class="sched-nav">
+      <h2>📆 Monthly Schedule</h2>
+      <div class="month-picker">
+        <button class="btn btn-ghost" onclick="shiftMonth(-1)">← Prev</button>
+        <input type="month" id="monthAnchor" onchange="renderSchedule()">
+        <button class="btn btn-ghost" onclick="shiftMonth(1)">Next →</button>
+        <button class="btn btn-ghost af" onclick="goToThisMonth()">This Month</button>
+      </div>
+      <div id="monthLabel" style="font-size:13px;color:var(--muted);font-family:'DM Mono',monospace;"></div>
+      <button id="bulkBtn" class="btn btn-primary" onclick="openBulkModal()" style="display:none;padding:9px 18px;font-size:13px;">⚡ Bulk Assign</button>
+      <button id="deleteMonthBtn" class="btn" onclick="confirmDeleteMonth()" style="display:none;padding:9px 18px;font-size:13px;background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.3);">🗑 Delete Month</button>
+    </div>
+    <!-- Admin-only color legend -->
+    <div id="schedLegend" style="display:none; margin-bottom:14px;">
+      <div class="sched-color-legend" id="schedLegendItems"></div>
+    </div>
+    <div id="schedWeekBlocks"></div>
+  </div>
+
+  <!-- PRE-APPROVED LEAVES VIEW -->
+  <div id="leaveView" class="main full-width" style="display:none;">
+    <div class="sched-nav">
+      <h2>🌴 Pre-Approved Leaves</h2>
+      <div class="month-picker">
+        <button class="btn btn-ghost" onclick="shiftLeaveMonth(-1)">← Prev</button>
+        <input type="month" id="leaveMonthAnchor" onchange="renderLeaveView()">
+        <button class="btn btn-ghost" onclick="shiftLeaveMonth(1)">Next →</button>
+        <button class="btn btn-ghost af" onclick="goToThisLeaveMonth()">This Month</button>
+      </div>
+      <div id="leaveMonthLabel" style="font-size:13px;color:var(--muted);font-family:'DM Mono',monospace;"></div>
+      <button id="bulkDeleteLeaveBtn" class="btn" onclick="openBulkDeleteLeaveModal()" style="display:none;padding:9px 18px;font-size:13px;background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.3);">🗑 Bulk Delete</button>
+    </div>
+    <div id="leaveViewContent"></div>
+  </div>
+
+  <!-- SOFT SKILLS VIEW -->
+  <div id="skillsView" class="main full-width" style="display:none;">
+    <div class="sched-nav">
+      <h2>🧠 Soft Skills</h2>
+      <div class="sk-half-tabs">
+        <button class="sk-htab active" id="skH1" onclick="switchSkillHalf(1)">H1 — Jan–Jun</button>
+        <button class="sk-htab" id="skH2" onclick="switchSkillHalf(2)">H2 — Jul–Dec</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);" id="skYearLabel"></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-ghost" onclick="skShiftYear(-1)">← Prev Year</button>
+        <select id="skYearSel" onchange="renderSkillsView()" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);"></select>
+        <button class="btn btn-ghost" onclick="skShiftYear(1)">Next Year →</button>
+      </div>
+    </div>
+    <div id="skillsViewContent" style="padding:0 0 32px;"></div>
+  </div>
+</div><!-- /app -->
+
+<!-- ── YEARLY LEAVE PLANNER MODAL ── -->
+<div class="modal-overlay" id="yearlyLeaveModal">
+  <div class="modal" style="max-width:700px;max-height:92vh;overflow-y:auto;">
+    <div class="modal-close" onclick="closeYearlyLeaveModal()">✕</div>
+    <div class="modal-title">🗓 Yearly Leave Planner</div>
+    <div class="modal-sub">Set pre-approved leaves for multiple months and specific dates in one go.</div>
+
+    <!-- Step 1: Employee + Year -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Employee</label>
+        <select id="ylEmpSel" style="margin-top:4px;" onchange="ylOnEmpOrYearChange()">
+          <option value="">— Select employee —</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Year</label>
+        <select id="ylYearSel" style="margin-top:4px;" onchange="ylOnEmpOrYearChange()">
+        </select>
+      </div>
+    </div>
+
+    <!-- Quota bar (shown when employee is selected) -->
+    <div id="ylQuotaBar" class="yl-quota-bar" style="display:none;">
+      <div class="yl-quota">
+        <div class="yl-quota-label">🌴 Pre-Approved Leave</div>
+        <div class="yl-quota-nums" id="ylVlNums">0 / 15</div>
+        <div class="yl-quota-track"><div class="yl-quota-fill vl" id="ylVlFill" style="width:0%"></div></div>
+      </div>
+      <div class="yl-quota">
+        <div class="yl-quota-label">🤒 Sick Leave</div>
+        <div class="yl-quota-nums" id="ylSlNums">0 / 10</div>
+        <div class="yl-quota-track"><div class="yl-quota-fill sl" id="ylSlFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Step 2: Month pills -->
+    <label style="margin-bottom:8px;display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Select Months</label>
+    <div class="yl-month-pills" id="ylMonthPills"></div>
+
+    <!-- Step 3: Date grid per selected month -->
+    <div id="ylDateGrids" style="margin-top:16px;"></div>
+
+    <!-- Preview / quota warning -->
+    <div id="ylPreview" style="font-size:12px;color:var(--muted);margin-top:10px;font-family:'DM Mono',monospace;min-height:18px;"></div>
+
+    <div style="display:flex;gap:10px;margin-top:18px;">
+      <button class="btn btn-secondary" onclick="closeYearlyLeaveModal()" style="flex:1;justify-content:center;">Cancel</button>
+      <button class="btn btn-primary"   onclick="saveYearlyLeave()"        style="flex:1;justify-content:center;">Save All Leaves</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── BULK DELETE LEAVE MODAL ── -->
+<div class="modal-overlay" id="bulkDeleteLeaveModal">
+  <div class="modal" style="max-width:540px;max-height:88vh;overflow-y:auto;">
+    <div class="modal-close" onclick="closeBulkDeleteLeaveModal()">✕</div>
+    <div class="modal-title">🗑 Bulk Delete Leaves</div>
+    <div class="modal-sub" id="bdlSub">Select a leave type, employee and scope to delete records.</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Leave Type</label>
+        <select id="bdlType" style="margin-top:4px;" onchange="bdlRefresh()">
+          <option value="">— All types —</option>
+          <option value="Pre Approved Leave">🌴 Pre-Approved Leave</option>
+          <option value="Sick Leave">🤒 Sick Leave</option>
+          <option value="Half Day">🌗 Half Day</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Employee</label>
+        <select id="bdlEmpSel" style="margin-top:4px;" onchange="bdlRefresh()">
+          <option value="">— All employees —</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Scope</label>
+        <select id="bdlScope" style="margin-top:4px;" onchange="bdlRefresh()">
+          <option value="month">This month only</option>
+          <option value="year">This year</option>
+          <option value="all">All time</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bdlSummary" style="font-size:13px;color:var(--muted);margin-bottom:14px;font-family:'DM Mono',monospace;"></div>
+
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button class="btn btn-secondary" onclick="closeBulkDeleteLeaveModal()" style="flex:1;justify-content:center;">Cancel</button>
+      <button class="btn" onclick="executeBulkDeleteLeave()" style="flex:1;justify-content:center;background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.35);">🗑 Delete Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── BULK DELETE PAST TASKS MODAL ── -->
+<div class="modal-overlay" id="bulkDeleteTasksModal">
+  <div class="modal" style="max-width:520px;max-height:88vh;overflow-y:auto;">
+    <div class="modal-close" onclick="closeBulkDeleteTasksModal()">✕</div>
+    <div class="modal-title">🗑 Delete Past Tasks</div>
+    <div class="modal-sub">Delete task assignment records whose duty date has already passed.</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Task</label>
+        <select id="bdtTask" style="margin-top:4px;" onchange="bdtRefresh()">
+          <option value="">— All tasks —</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label style="margin-bottom:6px;display:block;">Older than</label>
+        <select id="bdtAge" style="margin-top:4px;" onchange="bdtRefresh()">
+          <option value="0">All past tasks</option>
+          <option value="7">7 days ago</option>
+          <option value="30">30 days ago</option>
+          <option value="90">90 days ago</option>
+          <option value="180">180 days ago</option>
+          <option value="365">1 year ago</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bdtSummary" style="font-size:13px;color:var(--muted);margin-bottom:14px;font-family:'DM Mono',monospace;min-height:36px;"></div>
+
+    <!-- Preview list of matching tasks -->
+    <div id="bdtPreviewList" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;margin-bottom:14px;display:none;"></div>
+
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button class="btn btn-secondary" onclick="closeBulkDeleteTasksModal()" style="flex:1;justify-content:center;">Cancel</button>
+      <button class="btn" onclick="executeBulkDeleteTasks()" style="flex:1;justify-content:center;background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.35);">🗑 Delete</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="bulkModal">
+  <div class="modal" style="max-width:600px; max-height:90vh; overflow-y:auto;">
+    <div class="modal-close" onclick="closeBulkModal()">✕</div>
+    <div class="modal-title">⚡ Bulk Assign</div>
+    <div class="modal-sub" id="bulkModalSub">Assign employees to a shift or mark day-off in bulk.</div>
+
+    <!-- Mode toggle -->
+    <div class="bulk-mode-tabs" style="margin-bottom:18px;">
+      <div class="bulk-mode-tab active" id="bulkModeShift"   onclick="setBulkMode('shift')">🕐 Shift</div>
+      <div class="bulk-mode-tab"        id="bulkModePaypro"  onclick="setBulkMode('paypro')">⚡ PayPro &amp; Batch Upload</div>
+      <div class="bulk-mode-tab"        id="bulkModeDayoff"  onclick="setBulkMode('dayoff')">🌙 Day Off</div>
+    </div>
+
+    <!-- ── SHIFT MODE ── -->
+    <div id="bulkShiftSection">
+      <div style="margin-bottom:14px;">
+        <label style="margin-bottom:6px;">Shift Type</label>
+        <select id="bulkShiftSel" style="margin-top:6px;" onchange="refreshBulkEmployees()">
+          <option value="">— Choose shift —</option>
+        </select>
+      </div>
+      <label style="margin-bottom:8px;display:block;">Period <span style="font-size:10px;color:var(--muted);font-weight:400;">(tap to select multiple)</span></label>
+      <div class="bulk-week-tabs" id="bulkWeekTabs"></div>
+      <label style="margin-bottom:8px;display:block;">Days in Week <span style="font-size:10px;color:var(--muted);font-weight:400;">(uncheck to exclude)</span></label>
+      <div class="bulk-day-checks" id="bulkDayChecks"></div>
+    </div>
+
+    <!-- ── PAYPRO MODE ── -->
+    <div id="bulkPayproSection" style="display:none;">
+      <label style="margin-bottom:8px;display:block;">Period <span style="font-size:10px;color:var(--muted);font-weight:400;">(tap to select multiple)</span></label>
+      <div class="bulk-week-tabs" id="bulkPayproWeekTabs"></div>
+      <label style="margin-bottom:8px;display:block;">Days in Week <span style="font-size:10px;color:var(--muted);font-weight:400;">(uncheck to exclude)</span></label>
+      <div class="bulk-day-checks" id="bulkPayproDayChecks"></div>
+    </div>
+
+    <!-- ── DAYOFF MODE ── -->
+    <div id="bulkDayoffSection" style="display:none;">
+      <label style="margin-bottom:8px;display:block;">Select Days of Week <span style="font-size:10px;color:var(--muted);font-weight:400;">(applies to whole month)</span></label>
+      <div class="bulk-dow-pills" id="bulkDowPills"></div>
+      <div style="margin-top:4px;font-size:11px;color:var(--muted);" id="bulkDowDatePreview"></div>
+    </div>
+
+    <!-- Employee grid (shared) -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;margin-bottom:8px;">
+      <label style="margin:0;">Select Employees</label>
+      <span id="bulkEmpCounter" style="display:none;font-size:11px;font-family:'DM Mono',monospace;background:rgba(192,132,252,.1);border:1px solid rgba(192,132,252,.3);color:#c084fc;padding:2px 10px;border-radius:100px;"></span>
+    </div>
+    <div class="emp-check-grid" id="bulkEmpGrid"></div>
+
+    <div style="display:flex;gap:10px;margin-top:18px;">
+      <button class="btn btn-secondary" onclick="closeBulkModal()" style="flex:1;justify-content:center;">Cancel</button>
+      <button class="btn btn-primary"   onclick="saveBulkAssign()" style="flex:1;justify-content:center;">Assign</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCHEDULE ASSIGN MODAL -->
+<div class="modal-overlay" id="schedModal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-close" onclick="closeSchedModal()">✕</div>
+    <div class="modal-title" id="schedModalTitle">Assign Employees</div>
+    <div class="modal-sub"   id="schedModalSub"></div>
+    <div class="emp-check-grid" id="schedEmpGrid"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn btn-secondary" onclick="closeSchedModal()" style="flex:1;justify-content:center;">Cancel</button>
+      <button class="btn btn-primary"   onclick="saveSchedModal()"  style="flex:1;justify-content:center;">Save</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <div class="modal-close" onclick="closeModal()">✕</div>
+    <div class="modal-title" id="modalTitle">Confirm</div>
+    <div class="modal-sub"   id="modalSub">Are you sure?</div>
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button class="btn btn-secondary" onclick="closeModal()" style="flex:1;justify-content:center;">Cancel</button>
+      <button class="btn" style="flex:1;justify-content:center;background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3);" onclick="confirmAction()" id="modalConfirmBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────
+const SESSION_KEY = 'taskflow_session';
+function saveSession(){ try{ localStorage.setItem(SESSION_KEY, JSON.stringify({curUser, isAdmin, isGuest})); }catch(e){} }
+function loadSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY))||null; }catch(e){return null;} }
+function clearSession(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
+
+const CFG_KEY = 'taskflow_supabase_config';
+
+function loadConfig(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY))||null; }catch(e){return null;} }
+function saveConfig(){
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  if(!url||!key){ document.getElementById('cfgError').style.display='block'; return; }
+  localStorage.setItem(CFG_KEY, JSON.stringify({url,key}));
+  document.getElementById('cfgError').style.display='none';
+  initSupabase(url, key);
+}
+function resetConfig(){
+  localStorage.removeItem(CFG_KEY);
+  document.getElementById('app').style.display='none';
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('configScreen').style.display='flex';
+  document.getElementById('loadingOverlay').style.display='none';
+}
+
+// ─── SUPABASE INIT ────────────────────────────────────────────────────────
+let sb = null;
+let S = { admins:[], employees:[], tasks:[], assignments:[], shiftTypes:[], scheduleEntries:[], leaveEntries:[] };
+let curUser=null, isAdmin=false, isGuest=false, appTab='employee', sub='current';
+const hf={from:'',to:'',task:'',emp:''};
+let pendingAction=null;
+// schedule modal context
+let schedCtx = null; // {type:'shift'|'leave', date, shiftTypeId, leaveType}
+
+async function initSupabase(url, key){
+  showLoading('Connecting to database…');
+  try {
+    sb = supabase.createClient(url, key);
+    // test connection
+    const { error } = await sb.from('admins').select('id').limit(1);
+    if(error) throw error;
+    document.getElementById('configScreen').style.display='none';
+    await fetchAll();
+    subscribeRealtime();
+
+    // Restore session if available — skip login screen
+    const sess = loadSession();
+    if(sess && sess.curUser){
+      // Validate the saved user still exists in the DB
+      const stillValid =
+        sess.isGuest ||
+        (sess.isAdmin  && S.admins.find(a=>a.toLowerCase()===sess.curUser.toLowerCase())) ||
+        (!sess.isAdmin && S.employees.find(e=>e.toLowerCase()===sess.curUser.toLowerCase()));
+      if(stillValid){
+        curUser  = sess.curUser;
+        isAdmin  = sess.isAdmin;
+        isGuest  = sess.isGuest;
+        hideLoading();
+        startApp();
+        return;
+      }
+    }
+    // No valid session — show login
+    hideLoading();
+    document.getElementById('loginScreen').style.display='flex';
+  } catch(e){
+    hideLoading();
+    document.getElementById('configScreen').style.display='flex';
+    document.getElementById('cfgError').textContent = 'Could not connect: ' + (e.message||e);
+    document.getElementById('cfgError').style.display='block';
+  }
+}
+
+// ─── FETCH ALL DATA ───────────────────────────────────────────────────────
+async function fetchAll(){
+  showLoading('Loading data…');
+  try {
+    const [adm, emp, tsk, asgn, aemp, sht, se, lv] = await Promise.all([
+      sb.from('admins').select('*').order('name'),
+      sb.from('employees').select('*').order('name'),
+      sb.from('tasks').select('*').order('name'),
+      sb.from('assignments').select('*').order('duty_from', {ascending:false}),
+      sb.from('assignment_employees').select('*'),
+      sb.from('shift_types').select('*').order('sort_order'),
+      sb.from('schedule_entries').select('*'),
+      sb.from('leave_entries').select('*')
+    ]);
+    S.admins    = (adm.data  || []).map(r=>r.name);
+    S.employees = (emp.data  || []).map(r=>r.name);
+    S.tasks     = (tsk.data  || []).map(r=>r.name);
+    const aeMap = {};
+    (aemp.data||[]).forEach(r=>{ if(!aeMap[r.assignment_id])aeMap[r.assignment_id]=[]; aeMap[r.assignment_id].push(r.employee_name); });
+    S.assignments = (asgn.data||[]).map(a=>({
+      id:a.id, task:a.task_name, dutyFrom:a.duty_from, dutyTo:a.duty_to,
+      dateAssigned:a.date_assigned, employees:aeMap[a.id]||[]
+    }));
+    S.shiftTypes      = sht.data || [];
+    S.scheduleEntries = se.data  || [];
+    S.leaveEntries    = lv.data  || [];
+    // Fetch soft skills (graceful — table may not exist yet)
+    await fetchSoftSkills();
+    hideLoading();
+    renderAll();
+  } catch(e){
+    hideLoading();
+    showToast('Error loading data: '+e.message, true);
+  }
+}
+
+// ─── REALTIME ─────────────────────────────────────────────────────────────
+function subscribeRealtime(){
+  sb.channel('taskflow_changes')
+    .on('postgres_changes',{event:'*',schema:'public',table:'admins'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'employees'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'assignments'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'assignment_employees'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'shift_types'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'schedule_entries'},fetchAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'leave_entries'},fetchAll)
+    .subscribe();
+}
+
+// ─── LOADING ──────────────────────────────────────────────────────────────
+function showLoading(msg='Loading…'){
+  document.getElementById('loadingText').textContent=msg;
+  document.getElementById('loadingOverlay').style.display='flex';
+}
+function hideLoading(){ document.getElementById('loadingOverlay').style.display='none'; }
+
+// ─── MODAL ────────────────────────────────────────────────────────────────
+function openModal(title,sub,action){
+  document.getElementById('modalTitle').textContent=title;
+  document.getElementById('modalSub').textContent=sub;
+  pendingAction=action;
+  document.getElementById('confirmModal').classList.add('open');
+}
+function closeModal(){ document.getElementById('confirmModal').classList.remove('open'); pendingAction=null; }
+function confirmAction(){ if(pendingAction)pendingAction(); closeModal(); }
+document.getElementById('confirmModal').addEventListener('click',function(e){ if(e.target===this)closeModal(); });
+
+// ─── DATE UTILS ───────────────────────────────────────────────────────────
+const td=()=>new Date().toISOString().slice(0,10);
+const daysAgo=n=>{ const d=new Date(); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
+function weekStart(){ const d=new Date(); d.setDate(d.getDate()-d.getDay()); return d.toISOString().slice(0,10); }
+function weekEnd()  { const d=new Date(); d.setDate(d.getDate()+(6-d.getDay())); return d.toISOString().slice(0,10); }
+function monthStart(){ const d=new Date(); d.setDate(1); return d.toISOString().slice(0,10); }
+function monthEnd() { const d=new Date(new Date().getFullYear(),new Date().getMonth()+1,0); return d.toISOString().slice(0,10); }
+function fmtDate(s){ if(!s)return'—'; const d=new Date(s+'T00:00:00'); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+function rangeOverlaps(aF,aT,fF,fT){ if(fF&&aT<fF)return false; if(fT&&aF>fT)return false; return true; }
+
+// Local today string (YYYY-MM-DD) — uses device local time so midnight flip is accurate
+function localToday(){
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+// Task is past when its dutyTo is strictly before today (local midnight boundary)
+function isPast(a){ return a.dutyTo < localToday(); }
+
+function rangeBadge(a){
+  const t = localToday();
+  if(a.dutyTo < t)   return '<span class="badge-past">Past</span>';
+  if(a.dutyFrom > t) return '<span class="badge-future">Upcoming</span>';
+  return                    '<span class="badge-today">Active</span>';
+}
+
+// ─── LOGIN ────────────────────────────────────────────────────────────────
+async function doLogin(){
+  const n=document.getElementById('loginName').value.trim(); if(!n)return;
+  document.getElementById('loginError').style.display='none';
+  const foundAdmin=S.admins.find(a=>a.toLowerCase()===n.toLowerCase());
+  if(foundAdmin){ curUser=foundAdmin; isAdmin=true; isGuest=false; saveSession(); startApp(); return; }
+  const foundEmp=S.employees.find(e=>e.toLowerCase()===n.toLowerCase());
+  if(foundEmp){ curUser=foundEmp; isAdmin=false; isGuest=false; saveSession(); startApp(); return; }
+  document.getElementById('loginError').style.display='block';
+}
+function guestLogin(){ curUser='Guest'; isAdmin=false; isGuest=true; saveSession(); startApp(); }
+document.getElementById('loginName').addEventListener('keydown',e=>{ if(e.key==='Enter')doLogin(); });
+
+function startApp(){
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('curUserDisp').textContent=curUser;
+  const pill=document.getElementById('rolePill');
+  if(isAdmin)      { pill.textContent='Admin';    pill.className='role-pill admin'; }
+  else if(isGuest) { pill.textContent='Guest';    pill.className='role-pill guest'; }
+  else             { pill.textContent='Employee'; pill.className='role-pill emp'; }
+
+  const ta=document.getElementById('tabAdmin');
+  if(isAdmin){ ta.disabled=false; ta.style.opacity='1'; ta.style.cursor='pointer'; }
+  else        { ta.disabled=true;  ta.style.opacity='0.3'; ta.style.cursor='not-allowed'; }
+
+  // Guests: hide all tabs except Schedule
+  ['tabEmp','tabLeave','tabSkills'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){ el.style.display = isGuest ? 'none' : ''; }
+  });
+
+  // Init skills year selector
+  const curYear = new Date().getFullYear();
+  const skYr = document.getElementById('skYearSel');
+  if(skYr){
+    skYr.innerHTML = Array.from({length: 2050 - (curYear-1) + 1}, (_,i)=> curYear-1+i)
+      .map(y=>`<option value="${y}"${y===curYear?' selected':''}>${y}</option>`).join('');
+  }
+
+  if(isAdmin) switchTab('admin');
+  else        switchTab('schedule');
+
+  document.getElementById('dutyFrom').value=td();
+  document.getElementById('dutyTo').value=td();
+  const ym = new Date().toISOString().slice(0,7);
+  const ma = document.getElementById('monthAnchor');
+  const lma = document.getElementById('leaveMonthAnchor');
+  if(ma) ma.value = ym;
+  if(lma) lma.value = ym;
+  document.getElementById('guestBanner').style.display=isGuest?'flex':'none';
+  renderAll();
+}
+function logout(){
+  clearSession();
+  curUser=null; isAdmin=false; isGuest=false;
+  document.getElementById('app').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('loginName').value='';
+  document.getElementById('loginError').style.display='none';
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────────
+function switchTab(t){
+  if(t==='admin'&&!isAdmin) return;
+  // Guests can only see schedule
+  if(isGuest && t!=='schedule') return;
+  appTab=t;
+  const idMap={admin:'tabAdmin',employee:'tabEmp',schedule:'tabSched',leave:'tabLeave',skills:'tabSkills'};
+  Object.values(idMap).forEach(id=>{ const el=document.getElementById(id); if(el)el.classList.remove('active'); });
+  const activeEl = document.getElementById(idMap[t]);
+  if(activeEl) activeEl.classList.add('active');
+  document.getElementById('adminView').style.display    = t==='admin'    ?'block':'none';
+  document.getElementById('empView').style.display      = t==='employee' ?'block':'none';
+  document.getElementById('scheduleView').style.display = t==='schedule' ?'block':'none';
+  document.getElementById('leaveView').style.display    = t==='leave'    ?'block':'none';
+  document.getElementById('skillsView').style.display   = t==='skills'   ?'block':'none';
+  if(t==='employee') renderEmpView();
+  if(t==='schedule') renderSchedule();
+  if(t==='leave')    renderLeaveView();
+  if(t==='skills')   renderSkillsView();
+}
+function switchSub(s){
+  sub=s;
+  document.getElementById('stCur').classList.toggle('active',s==='current');
+  document.getElementById('stHist').classList.toggle('active',s==='history');
+  renderEmpView();
+}
+
+// ─── DATA OPS ─────────────────────────────────────────────────────────────
+async function addAdmin(){
+  const v=document.getElementById('adminInput').value.trim(); if(!v)return;
+  if(S.admins.find(a=>a.toLowerCase()===v.toLowerCase())){showToast('Admin already exists');return;}
+  if(S.employees.find(e=>e.toLowerCase()===v.toLowerCase())){showToast('Name is already an employee');return;}
+  const {error}=await sb.from('admins').insert({name:v});
+  if(error){showToast('Error: '+error.message,true);return;}
+  document.getElementById('adminInput').value='';
+  showToast('✓ Admin added: '+v);
+}
+async function removeAdmin(name){
+  if(name.toLowerCase()===curUser.toLowerCase()){showToast("You can't delete your own account");return;}
+  openModal('Remove Admin Account','Remove "'+name+'" from admin accounts?',async()=>{
+    const {error}=await sb.from('admins').delete().eq('name',name);
+    if(error){showToast('Error: '+error.message,true);return;}
+    showToast('Admin removed: '+name);
+  });
+}
+async function addEmployee(){
+  const v=document.getElementById('empInput').value.trim(); if(!v)return;
+  if(S.employees.find(e=>e.toLowerCase()===v.toLowerCase())){showToast('Employee already exists');return;}
+  if(S.admins.find(a=>a.toLowerCase()===v.toLowerCase())){showToast('Name is already an admin');return;}
+  const {error}=await sb.from('employees').insert({name:v});
+  if(error){showToast('Error: '+error.message,true);return;}
+  document.getElementById('empInput').value='';
+  showToast('✓ Employee added: '+v);
+}
+async function removeEmployee(name){
+  openModal('Remove Employee','Remove "'+name+'"? Their past assignments remain in history.',async()=>{
+    const {error}=await sb.from('employees').delete().eq('name',name);
+    if(error){showToast('Error: '+error.message,true);return;}
+    showToast('Employee removed: '+name);
+  });
+}
+async function addTask(){
+  const v=document.getElementById('taskInput').value.trim(); if(!v)return;
+  if(S.tasks.includes(v)){showToast('Task already exists');return;}
+  const {error}=await sb.from('tasks').insert({name:v});
+  if(error){showToast('Error: '+error.message,true);return;}
+  document.getElementById('taskInput').value='';
+  showToast('✓ Task added: '+v);
+}
+async function removeTask(name){
+  const {error}=await sb.from('tasks').delete().eq('name',name);
+  if(error){showToast('Error: '+error.message,true);return;}
+}
+
+async function doAssign(){
+  const task=document.getElementById('assignTask').value;
+  const dFrom=document.getElementById('dutyFrom').value;
+  const dTo  =document.getElementById('dutyTo').value;
+  if(!task){showToast('Select a task');return;}
+  if(!dFrom){showToast('Set a start date');return;}
+  if(!dTo){showToast('Set an end date');return;}
+  if(dTo<dFrom){showToast('End date must be on or after start date');return;}
+  const sel=[...document.querySelectorAll('.ecb.sel')].map(el=>el.dataset.name);
+  if(!sel.length){showToast('Select at least one employee');return;}
+
+  // Check if exact match already exists
+  let existingId = null;
+  const ex = S.assignments.find(a=>a.task===task&&a.dutyFrom===dFrom&&a.dutyTo===dTo);
+  if(ex){
+    existingId = ex.id;
+    // Only insert new employees not already on this assignment
+    const newEmps = sel.filter(e=>!ex.employees.includes(e));
+    if(!newEmps.length){showToast('All selected employees already assigned');return;}
+    const rows = newEmps.map(e=>({assignment_id:existingId, employee_name:e}));
+    const {error}=await sb.from('assignment_employees').insert(rows);
+    if(error){showToast('Error: '+error.message,true);return;}
+  } else {
+    // Create new assignment
+    const {data,error}=await sb.from('assignments').insert({
+      task_name:    task,
+      duty_from:    dFrom,
+      duty_to:      dTo,
+      date_assigned:td()
+    }).select('id').single();
+    if(error){showToast('Error: '+error.message,true);return;}
+    const rows=sel.map(e=>({assignment_id:data.id, employee_name:e}));
+    const {error:e2}=await sb.from('assignment_employees').insert(rows);
+    if(e2){showToast('Error: '+e2.message,true);return;}
+  }
+  document.querySelectorAll('.ecb.sel').forEach(el=>el.classList.remove('sel'));
+  showToast('✓ Assigned to '+sel.length+' employee(s)');
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────
+// ─── SOFT SKILLS ──────────────────────────────────────────────────────────
+const SK_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let _skHalf = 1; // 1 = H1 (Jan-Jun), 2 = H2 (Jul-Dec)
+
+function switchSkillHalf(h){
+  _skHalf = h;
+  document.getElementById('skH1').classList.toggle('active', h===1);
+  document.getElementById('skH2').classList.toggle('active', h===2);
+  renderSkillsView();
+}
+
+function skShiftYear(delta){
+  const sel = document.getElementById('skYearSel');
+  if(!sel) return;
+  const cur = parseInt(sel.value);
+  const nv = cur + delta;
+  if(nv >= 2024 && nv <= 2050){ sel.value = nv; renderSkillsView(); }
+}
+
+function skStorageKey(year, month, row){
+  // row = 1 or 2
+  return `sk_${year}_${String(month+1).padStart(2,'0')}_r${row}`;
+}
+
+async function skSave(year, month, row, val){
+  if(!isAdmin) return;
+  // Upsert into a soft_skills table if available, else use localStorage fallback
+  try {
+    await sb.from('soft_skills').upsert({
+      year: year, month: month+1, row_num: row, content: val
+    }, {onConflict:'year,month,row_num'});
+  } catch(e){
+    // Fallback: store in memory on S object
+  }
+  if(!S.softSkills) S.softSkills = {};
+  S.softSkills[skStorageKey(year, month, row)] = val;
+}
+
+function skGet(year, month, row){
+  if(!S.softSkills) return '';
+  return S.softSkills[skStorageKey(year, month, row)] || '';
+}
+
+function renderSkillsView(){
+  const sel = document.getElementById('skYearSel');
+  if(!sel) return;
+  const year = parseInt(sel.value);
+  document.getElementById('skYearLabel').textContent = year;
+
+  const startMi = _skHalf===1 ? 0 : 6;
+  const endMi   = _skHalf===1 ? 6 : 12;
+  const months  = SK_MONTHS.slice(startMi, endMi);
+
+  const content = document.getElementById('skillsViewContent');
+  content.innerHTML = `<div class="sk-grid">` +
+    months.map((name, idx)=>{
+      const mi = startMi + idx;
+      const r1val = skGet(year, mi, 1);
+      const r2val = skGet(year, mi, 2);
+      const r1id = `sk_${year}_${mi}_r1`;
+      const r2id = `sk_${year}_${mi}_r2`;
+      return `<div class="sk-card">
+        <div class="sk-card-hdr">
+          <span class="sk-card-month">${name} ${year}</span>
+          <span class="sk-card-badge">${_skHalf===1?'H1':'H2'}</span>
+        </div>
+        <div class="sk-rows">
+          <div class="sk-row">
+            <div class="sk-row-lbl">Row 1</div>
+            <textarea class="sk-textarea" id="${r1id}" placeholder="${isAdmin?'Type or paste notes…':'—'}"
+              ${isAdmin?`oninput="skDebounceSave(${year},${mi},1,this.value)"`:'readonly'}
+              rows="3">${r1val}</textarea>
+          </div>
+          <div class="sk-row">
+            <div class="sk-row-lbl">Row 2</div>
+            <textarea class="sk-textarea" id="${r2id}" placeholder="${isAdmin?'Type or paste notes…':'—'}"
+              ${isAdmin?`oninput="skDebounceSave(${year},${mi},2,this.value)"`:'readonly'}
+              rows="3">${r2val}</textarea>
+          </div>
+        </div>
+      </div>`;
+    }).join('') +
+  `</div>`;
+}
+
+// Debounce save so we don't fire on every keystroke
+const _skDebounce = {};
+function skDebounceSave(year, month, row, val){
+  const key = skStorageKey(year, month, row);
+  clearTimeout(_skDebounce[key]);
+  _skDebounce[key] = setTimeout(()=>skSave(year, month, row, val), 600);
+  // Update local cache immediately for instant read-back
+  if(!S.softSkills) S.softSkills = {};
+  S.softSkills[key] = val;
+}
+
+async function fetchSoftSkills(){
+  if(!sb) return;
+  try {
+    const {data} = await sb.from('soft_skills').select('*');
+    if(!S.softSkills) S.softSkills = {};
+    (data||[]).forEach(r=>{
+      S.softSkills[skStorageKey(r.year, r.month-1, r.row_num)] = r.content;
+    });
+  } catch(e){ /* table may not exist yet */ }
+}
+
+function renderAll(){
+  renderAdminList(); renderEmpList(); renderTaskList();
+  renderAssignDropdown(); renderEmpCbs(); syncFilterDropdowns();
+  renderHistTable();
+  if(appTab==='employee') renderEmpView();
+  if(appTab==='schedule') renderSchedule();
+  if(appTab==='leave')    renderLeaveView();
+  if(appTab==='skills')   renderSkillsView();
+}
+
+function renderAdminList(){
+  const el=document.getElementById('adminList');
+  if(!S.admins.length){el.innerHTML='<span style="color:var(--muted);font-size:13px;">No admins yet.</span>';return;}
+  el.innerHTML=S.admins.map(a=>{
+    const isMe=curUser&&a.toLowerCase()===curUser.toLowerCase();
+    // Encrypt: show only first initial + masked dots for other admins
+    const displayName = isMe ? a : `${a.charAt(0).toUpperCase()}${'●'.repeat(Math.min(a.length-1, 6))}`;
+    return `<div class="acct-row">
+      <div class="acct-info">
+        <div class="acct-avatar a">${a.charAt(0).toUpperCase()}</div>
+        <span class="acct-name">${displayName}</span>
+        ${isMe?'<span class="acct-you">(you)</span>':'<span style="font-size:10px;color:var(--muted);font-family:\'DM Mono\',monospace;margin-left:4px;">Admin</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+function renderEmpList(){
+  const el=document.getElementById('empList');
+  if(!S.employees.length){el.innerHTML='<span style="color:var(--muted);font-size:13px;">No employees yet.</span>';return;}
+  el.innerHTML=S.employees.map(e=>`
+    <span class="emp-tag">${e}</span>`).join('');
+}
+function renderTaskList(){
+  const el=document.getElementById('taskList');
+  if(!S.tasks.length){el.innerHTML='<span style="color:var(--muted);font-size:13px;">No tasks yet.</span>';return;}
+  el.innerHTML=S.tasks.map(t=>`
+    <span class="tag">${t}</span>`).join('');
+}
+function renderAssignDropdown(){
+  const s=document.getElementById('assignTask'),c=s.value;
+  s.innerHTML='<option value="">— Choose task —</option>'+S.tasks.map(t=>`<option value="${t}"${t===c?' selected':''}>${t}</option>`).join('');
+}
+function syncFilterDropdowns(){
+  const tOpts='<option value="">All</option>'+S.tasks.map(t=>`<option value="${t}">${t}</option>`).join('');
+  const eOpts='<option value="">All</option>'+S.employees.map(e=>`<option value="${e}">${e}</option>`).join('');
+  const ht=document.getElementById('hTask'); if(ht){const v=ht.value;ht.innerHTML=tOpts;ht.value=v;}
+  const he=document.getElementById('hEmp');  if(he){const v=he.value;he.innerHTML=eOpts;he.value=v;}
+}
+function renderEmpCbs(){
+  const el=document.getElementById('empCbs');
+  if(!S.employees.length){el.innerHTML='<span style="color:var(--muted);font-size:13px;">No employees added yet.</span>';return;}
+  const task=document.getElementById('assignTask').value;
+  const dFrom=document.getElementById('dutyFrom').value;
+  const dTo  =document.getElementById('dutyTo').value;
+  el.innerHTML=S.employees.map(e=>{
+    let dis=false;
+    if(task&&dFrom&&dTo){
+      const ex=S.assignments.find(a=>a.task===task&&a.dutyFrom===dFrom&&a.dutyTo===dTo);
+      if(ex&&ex.employees.includes(e))dis=true;
+    }
+    return `<div class="ecb${dis?' dis':''}" data-name="${e}" onclick="toggleEcb(this)">
+      <div class="cki">✓</div><span>${e}</span>${dis?'<span style="font-size:10px;color:var(--muted);margin-left:2px;">(assigned)</span>':''}
+    </div>`;
+  }).join('');
+}
+function toggleEcb(el){ if(!el.classList.contains('dis'))el.classList.toggle('sel'); }
+['assignTask','dutyFrom','dutyTo'].forEach(id=>{ const el=document.getElementById(id); if(el)el.addEventListener('change',renderEmpCbs); });
+
+// ─── HISTORY TABLE ────────────────────────────────────────────────────────
+function renderHistTable(){
+  const bdtBtn = document.getElementById('bulkDeleteTasksBtn');
+  if(bdtBtn) bdtBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+
+  const tbody=document.getElementById('histTbody');
+  let rows=[...S.assignments];
+  if(hf.from||hf.to) rows=rows.filter(a=>rangeOverlaps(a.dutyFrom,a.dutyTo,hf.from,hf.to));
+  if(hf.task) rows=rows.filter(a=>a.task===hf.task);
+  if(hf.emp)  rows=rows.filter(a=>a.employees.includes(hf.emp));
+  rows.sort((a,b)=>b.dutyFrom.localeCompare(a.dutyFrom));
+  document.getElementById('histCount').textContent=rows.length+' record'+(rows.length!==1?'s':'');
+  renderHistStats(rows);
+  tbody.innerHTML=rows.length
+    ? rows.map(a=>`<tr>
+        <td><strong>${a.task}</strong></td>
+        <td>
+          <span class="db">${fmtDate(a.dutyFrom)}</span>
+          <span style="color:var(--muted);margin:0 4px;">→</span>
+          <span class="db">${fmtDate(a.dutyTo)}</span>
+          ${rangeBadge(a)}
+        </td>
+        <td><span class="db">${fmtDate(a.dateAssigned)}</span></td>
+        <td><div class="pills">${a.employees.map(e=>`<span class="pill ${isPast(a)?'past':''}">${e}</span>`).join('')}</div></td>
+      </tr>`).join('')
+    : `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:40px;">No records match the filter.</td></tr>`;
+}
+function renderHistStats(rows){
+  const el=document.getElementById('histStats');
+  if(!rows.length){el.innerHTML='';return;}
+  const total=rows.reduce((s,r)=>s+r.employees.length,0);
+  const uEmps=new Set(rows.flatMap(r=>r.employees)).size;
+  const uTasks=new Set(rows.map(r=>r.task)).size;
+  const tf={};
+  rows.forEach(r=>{tf[r.task]=(tf[r.task]||0)+r.employees.length;});
+  const top=Object.entries(tf).sort((a,b)=>b[1]-a[1])[0];
+  el.innerHTML=`
+    <div class="stat-card"><div class="stat-num">${rows.length}</div><div class="stat-lbl">Assignments</div></div>
+    <div class="stat-card"><div class="stat-num">${total}</div><div class="stat-lbl">Employee-Tasks</div></div>
+    <div class="stat-card"><div class="stat-num">${uEmps}</div><div class="stat-lbl">Employees Involved</div></div>
+    <div class="stat-card"><div class="stat-num">${uTasks}</div><div class="stat-lbl">Unique Tasks</div></div>
+    ${top?`<div class="stat-card"><div class="stat-num" style="font-size:20px;padding-top:6px;">${top[0]}</div><div class="stat-lbl">Top Task</div></div>`:''}`;
+}
+
+// ─── BULK DELETE PAST TASKS ───────────────────────────────────────────────
+function openBulkDeleteTasksModal(){
+  if(!isAdmin) return;
+  // Populate task dropdown
+  const sel = document.getElementById('bdtTask');
+  sel.innerHTML = '<option value="">— All tasks —</option>' +
+    S.tasks.map(t=>`<option value="${t}">${t}</option>`).join('');
+  document.getElementById('bdtAge').value = '0';
+  bdtRefresh();
+  document.getElementById('bulkDeleteTasksModal').classList.add('open');
+}
+function closeBulkDeleteTasksModal(){
+  document.getElementById('bulkDeleteTasksModal').classList.remove('open');
+}
+document.getElementById('bulkDeleteTasksModal').addEventListener('click', function(e){ if(e.target===this) closeBulkDeleteTasksModal(); });
+
+function bdtGetMatching(){
+  const taskFilter = document.getElementById('bdtTask').value;
+  const age = parseInt(document.getElementById('bdtAge').value) || 0;
+  const cutoff = daysAgo(age); // 0 = today, returns tasks whose dutyTo < today or <= cutoff
+  return S.assignments.filter(a=>{
+    if(!isPast(a)) return false; // only past
+    if(a.dutyTo > cutoff) return false; // not old enough
+    if(taskFilter && a.task !== taskFilter) return false;
+    return true;
+  });
+}
+
+function bdtRefresh(){
+  const matches = bdtGetMatching();
+  const taskFilter = document.getElementById('bdtTask').value;
+  const age = document.getElementById('bdtAge').value;
+  const ageLabel = age==='0'?'all past':age==='365'?'1 year+':age+'+ days old';
+  const sumEl = document.getElementById('bdtSummary');
+  const previewEl = document.getElementById('bdtPreviewList');
+
+  if(!matches.length){
+    sumEl.innerHTML = `<span style="color:var(--muted);">No past tasks found matching the criteria.</span>`;
+    previewEl.style.display = 'none';
+    return;
+  }
+
+  const totalEmps = matches.reduce((s,a)=>s+a.employees.length,0);
+  sumEl.innerHTML =
+    `Found <strong style="color:var(--red)">${matches.length}</strong> past assignment(s) (${ageLabel})` +
+    (taskFilter?` for task <strong style="color:var(--accent)">${taskFilter}</strong>`:'') +
+    ` — <strong style="color:var(--muted)">${totalEmps}</strong> employee-task record(s).` +
+    `<br><span style="font-size:11px;color:var(--red);margin-top:4px;display:block;">⚠ This permanently deletes the assignments and all their employee records.</span>`;
+
+  // Show preview list
+  previewEl.style.display = 'block';
+  previewEl.innerHTML = matches.slice(0,50).map(a=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--border);gap:12px;">
+      <div>
+        <span style="font-weight:700;font-size:13px;color:var(--text);">${a.task}</span>
+        <span style="font-size:11px;color:var(--muted);margin-left:8px;font-family:'DM Mono',monospace;">${fmtDate(a.dutyFrom)} → ${fmtDate(a.dutyTo)}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:260px;">
+        ${a.employees.map(e=>`<span class="pill past" style="font-size:10px;padding:2px 7px;">${e}</span>`).join('')}
+      </div>
+    </div>`).join('') +
+    (matches.length>50?`<div style="padding:8px 14px;font-size:11px;color:var(--muted);">…and ${matches.length-50} more</div>`:'');
+}
+
+async function executeBulkDeleteTasks(){
+  if(!isAdmin) return;
+  const matches = bdtGetMatching();
+  if(!matches.length){ showToast('No matching past tasks to delete'); return; }
+
+  showToast('Deleting…');
+  const ids = matches.map(a=>a.id);
+
+  // Delete assignment_employees first (FK constraint), then assignments
+  // Process in batches of 100 to avoid URL length limits
+  for(let i=0;i<ids.length;i+=100){
+    const batch = ids.slice(i,i+100);
+    const {error:e1} = await sb.from('assignment_employees').delete().in('assignment_id', batch);
+    if(e1){ showToast('Error: '+e1.message, true); return; }
+  }
+  for(let i=0;i<ids.length;i+=100){
+    const batch = ids.slice(i,i+100);
+    const {error:e2} = await sb.from('assignments').delete().in('id', batch);
+    if(e2){ showToast('Error: '+e2.message, true); return; }
+  }
+
+  showToast(`✓ Deleted ${ids.length} past assignment(s)`);
+  closeBulkDeleteTasksModal();
+}
+
+
+function renderEmpView(){
+  if(curUser) document.getElementById('empGreet').textContent=isGuest?'Welcome, Guest 👋':`Hello, ${curUser}! 👋`;
+  const el=document.getElementById('empCards'), t=localToday();
+  let rows;
+  if(sub==='current'){
+    rows=S.assignments.filter(a=>a.dutyTo>=t);
+    rows.sort((a,b)=>a.dutyFrom.localeCompare(b.dutyFrom));
+  } else {
+    rows=S.assignments.filter(a=>a.dutyTo<t);
+    rows.sort((a,b)=>b.dutyFrom.localeCompare(a.dutyFrom));
+  }
+  if(!rows.length){
+    el.innerHTML=`<div class="empty"><div class="ico">${sub==='current'?'📋':'🕓'}</div>
+      <h3>${sub==='current'?'No current or upcoming assignments':'No past assignments'}</h3>
+      <p>${sub==='current'?'Check back later.':'Nothing in the archive yet.'}</p></div>`;
+    return;
+  }
+  el.innerHTML=rows.map(a=>{
+    const past=isPast(a), isMe=!isGuest&&a.employees.includes(curUser);
+    return `<div class="tcard${past?' past':''}" style="${isMe?'border-color:rgba(232,197,71,.45);':''}">
+      <div class="tcard-hd">
+        <div style="flex:1;min-width:0;">
+          <div class="tcard-name">${a.task}</div>
+          <div class="tcard-date">
+            <span>📅</span><span>${fmtDate(a.dutyFrom)}</span>
+            <span style="color:var(--border);">→</span><span>${fmtDate(a.dutyTo)}</span>
+            ${rangeBadge(a)}
+          </div>
+          <div class="tcard-date" style="margin-top:4px;">Assigned: ${fmtDate(a.dateAssigned)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;margin-left:8px;">
+          <span class="tbadge${past?' past':''}">${a.task}</span>
+          ${isMe?'<span style="font-size:11px;background:rgba(232,197,71,.15);border:1px solid rgba(232,197,71,.4);color:var(--accent);padding:3px 8px;border-radius:100px;white-space:nowrap;">Your Task ✓</span>':''}
+        </div>
+      </div>
+      <div class="tcard-bd">
+        <div class="asgn-lbl">Assigned Team</div>
+        <div class="asgn-grid">
+          ${a.employees.map(emp=>`<div class="aname${!isGuest&&emp===curUser?' me':''}">
+            ${!isGuest&&emp===curUser?'<div class="me-dot"></div>':''}${emp}
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── FILTER PRESETS ───────────────────────────────────────────────────────
+function setAf(btns,active){ btns.forEach(id=>{ const el=document.getElementById(id); if(el)el.classList.toggle('af',id===active); }); }
+function hPreset(p){
+  setAf(['hpAll','hpWeek','hpMo','hp7','hp30'],'hp'+p);
+  if(p==='all'){hf.from='';hf.to='';}
+  else if(p==='week'){hf.from=weekStart();hf.to=weekEnd();}
+  else if(p==='month'){hf.from=monthStart();hf.to=monthEnd();}
+  else if(p==='7'){hf.from=daysAgo(7);hf.to=td();}
+  else if(p==='30'){hf.from=daysAgo(30);hf.to=td();}
+  document.getElementById('hFrom').value=hf.from;
+  document.getElementById('hTo').value=hf.to;
+  renderHistTable();
+}
+function hClear(){
+  hf.from='';hf.to='';hf.task='';hf.emp='';
+  ['hFrom','hTo','hTask','hEmp'].forEach(id=>document.getElementById(id).value='');
+  setAf(['hpAll','hpWeek','hpMo','hp7','hp30'],'hpAll');
+  renderHistTable();
+}
+function wireInput(id,obj,key,fn){ const el=document.getElementById(id); if(el)el.addEventListener('change',function(){obj[key]=this.value;fn();}); }
+wireInput('hFrom',hf,'from',renderHistTable); wireInput('hTo',hf,'to',renderHistTable);
+wireInput('hTask',hf,'task',renderHistTable); wireInput('hEmp',hf,'emp',renderHistTable);
+
+// ─── SCHEDULE HELPERS (MONTHLY BY WEEK) ──────────────────────────────────
+function getSelectedYearMonth(){
+  const el = document.getElementById('monthAnchor');
+  return (el && el.value) ? el.value : new Date().toISOString().slice(0,7);
+}
+function getMonthDates(ym){
+  const [y,m] = ym.split('-').map(Number);
+  const days = new Date(y,m,0).getDate();
+  const dates = [];
+  for(let d=1;d<=days;d++) dates.push(`${ym}-${String(d).padStart(2,'0')}`);
+  return dates;
+}
+// Split month dates into Mon-Sun weeks
+function splitIntoWeeks(dates){
+  const weeks = [];
+  let week = [];
+  for(const d of dates){
+    week.push(d);
+    // End week on Sunday (0) or last date
+    if(new Date(d+'T00:00:00').getDay()===0 || d===dates[dates.length-1]){
+      weeks.push(week);
+      week = [];
+    }
+  }
+  return weeks;
+}
+function shiftMonth(n){
+  const el = document.getElementById('monthAnchor');
+  const cur = el.value ? new Date(el.value+'-01') : new Date();
+  cur.setMonth(cur.getMonth()+n);
+  el.value = cur.toISOString().slice(0,7);
+  renderSchedule();
+}
+function goToThisMonth(){
+  document.getElementById('monthAnchor').value = new Date().toISOString().slice(0,7);
+  renderSchedule();
+}
+function shiftLeaveMonth(n){
+  const el = document.getElementById('leaveMonthAnchor');
+  const cur = el.value ? new Date(el.value+'-01') : new Date();
+  cur.setMonth(cur.getMonth()+n);
+  el.value = cur.toISOString().slice(0,7);
+  renderLeaveView();
+}
+function goToThisLeaveMonth(){
+  document.getElementById('leaveMonthAnchor').value = new Date().toISOString().slice(0,7);
+  renderLeaveView();
+}
+
+const DAY_NAMES  = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; // display order Mon-Sun
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function isSunday(s)  { return new Date(s+'T00:00:00').getDay()===0; }
+function isSaturday(s){ return new Date(s+'T00:00:00').getDay()===6; }
+function isToday(s)   { return s===td(); }
+
+function colClass(d){
+  return [isSunday(d)?'sun':'', isSaturday(d)?'sat':'', isToday(d)?'today-col':''].filter(Boolean).join(' ');
+}
+
+function buildWeekHeader(weekDates){
+  const FULL_DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  return `<tr>
+    <th class="th-label">Shifting</th>
+    ${weekDates.map(d=>{
+      const dow = new Date(d+'T00:00:00').getDay();
+      return `<th class="${colClass(d)}">
+        <div class="th-date">${new Date(d+'T00:00:00').getDate()}</div>
+        <div class="th-day">${FULL_DAYS[dow]}</div>
+      </th>`;
+    }).join('')}
+  </tr>`;
+}
+
+function getNamesForShift(date, shiftTypeId){
+  return S.scheduleEntries.filter(e=>e.schedule_date===date&&e.shift_type_id===shiftTypeId).map(e=>e.employee_name);
+}
+function getNamesForLeave(date, leaveType){
+  return S.leaveEntries.filter(e=>e.schedule_date===date&&e.leave_type===leaveType).map(e=>e.employee_name);
+}
+
+// Registry to safely pass rich objects to pill click handlers
+const _pillRegistry = {};
+let _pillId = 0;
+
+function renderNamePills(names, ctx, colorClass=''){
+  if(!names.length) return '<div class="cell-names"></div>';
+  const pills = names.map(n=>{
+    // Leave-type colors visible to ALL users; shift colors only to admins
+    const isLeaveColor = colorClass && ['shift-leave','shift-sick','shift-halfday'].includes(colorClass);
+    const cc = (isAdmin || isLeaveColor) && colorClass ? ` ${colorClass}` : '';
+    if(isAdmin){
+      const pid = '_p'+(++_pillId);
+      _pillRegistry[pid] = {name:n, ctx};
+      return `<span class="sched-name-pill${(!isGuest&&n===curUser)?' mine':''}${cc} editable"
+        data-pid="${pid}" title="Remove: ${n.replace(/"/g,'&quot;')}"
+        onclick="handlePillRemove(this)">${n}<span class="px">×</span></span>`;
+    }
+    return `<span class="sched-name-pill${(!isGuest&&n===curUser)?' mine':''}${cc}" title="${n}">${n}</span>`;
+  }).join('');
+  return `<div class="cell-names">${pills}</div>`;
+}
+
+function handlePillRemove(el){
+  if(!isAdmin) return;
+  const entry = _pillRegistry[el.dataset.pid];
+  if(!entry) return;
+  removeSchedName(entry.name, entry.ctx);
+}
+
+function addBtn(ctx){
+  if(!isAdmin) return '';
+  const pid = '_p'+(++_pillId);
+  _pillRegistry[pid] = {ctx};
+  return `<span class="sched-add-btn" data-pid="${pid}" title="Add employee" onclick="handleAddBtn(this)">+</span>`;
+}
+
+function handleAddBtn(el){
+  if(!isAdmin) return;
+  const entry = _pillRegistry[el.dataset.pid];
+  if(!entry) return;
+  openSchedModal(entry.ctx);
+}
+
+function confirmDeleteMonth(){
+  if(!isAdmin) return;
+  const ym = getSelectedYearMonth();
+  const [y,m] = ym.split('-').map(Number);
+  const monthName = MONTH_NAMES[m-1]+' '+y;
+  openModal(
+    '🗑 Delete Month Schedule',
+    `Delete ALL shift and day-off assignments for ${monthName}? This cannot be undone. (Pre-Approved Leaves are kept.)`,
+    () => deleteMonthSchedule(ym)
+  );
+  // Change confirm button label to "Delete"
+  const btn = document.getElementById('modalConfirmBtn');
+  if(btn) btn.textContent = 'Delete All';
+}
+
+async function deleteMonthSchedule(ym){
+  if(!isAdmin) return;
+  const dates = getMonthDates(ym);
+  const first = dates[0], last = dates[dates.length-1];
+  showToast('Deleting…');
+  try {
+    // Delete all schedule_entries for this month
+    const {error:e1} = await sb.from('schedule_entries')
+      .delete()
+      .gte('schedule_date', first)
+      .lte('schedule_date', last);
+    if(e1) throw e1;
+    // Delete Dayoff leave_entries for this month (not Pre Approved Leave)
+    const {error:e2} = await sb.from('leave_entries')
+      .delete()
+      .gte('schedule_date', first)
+      .lte('schedule_date', last)
+      .eq('leave_type','Dayoff');
+    if(e2) throw e2;
+    showToast(`✓ Cleared all shifts & day-offs for ${MONTH_NAMES[parseInt(ym.split('-')[1])-1]} ${ym.split('-')[0]}`);
+  } catch(err){
+    showToast('Error: '+err.message, true);
+  }
+}
+
+// ─── RENDER SCHEDULE (WEEK BLOCKS) ────────────────────────────────────────
+function renderSchedule(){
+  const ym = getSelectedYearMonth();
+  const [y,m] = ym.split('-').map(Number);
+  const label = document.getElementById('monthLabel');
+  if(label) label.textContent = MONTH_NAMES[m-1]+' '+y;
+
+  const bb = document.getElementById('bulkBtn');
+  if(bb) bb.style.display = isAdmin ? 'inline-flex' : 'none';
+  const db = document.getElementById('deleteMonthBtn');
+  if(db) db.style.display = isAdmin ? 'inline-flex' : 'none';
+
+  // Build shift color map (idx 0-5 cycling)
+  const shiftColorMap = {}; // shiftTypeId → colorClass
+  S.shiftTypes.forEach((st,i)=>{ shiftColorMap[st.id] = `shift-c${i%6}`; });
+
+  // Build color legend — leave types visible to ALL, shift colors admin-only
+  const legendEl = document.getElementById('schedLegend');
+  const legendItems = document.getElementById('schedLegendItems');
+  if(legendEl && legendItems){
+    legendEl.style.display = 'block'; // always visible
+    let html = '';
+    if(isAdmin){
+      const colors = [
+        {cls:'shift-c0',bg:'rgba(79,209,197,.12)',bc:'rgba(79,209,197,.35)',tc:'var(--accent2)'},
+        {cls:'shift-c1',bg:'rgba(167,139,250,.12)',bc:'rgba(167,139,250,.35)',tc:'var(--purple)'},
+        {cls:'shift-c2',bg:'rgba(251,191,36,.12)',bc:'rgba(251,191,36,.35)',tc:'#fbbf24'},
+        {cls:'shift-c3',bg:'rgba(52,211,153,.12)',bc:'rgba(52,211,153,.35)',tc:'#34d399'},
+        {cls:'shift-c4',bg:'rgba(248,113,113,.12)',bc:'rgba(248,113,113,.35)',tc:'var(--red)'},
+        {cls:'shift-c5',bg:'rgba(96,165,250,.12)',bc:'rgba(96,165,250,.35)',tc:'#60a5fa'},
+      ];
+      html += S.shiftTypes.map((st,i)=>{
+        const c = colors[i%6];
+        return `<span class="scl-item" style="background:${c.bg};border-color:${c.bc};color:${c.tc};">● ${st.name}</span>`;
+      }).join('');
+      html += `<span class="scl-item" style="background:rgba(249,168,212,.1);border-color:rgba(249,168,212,.35);color:#f9a8d4;">● Dayoff</span>`;
+      html += `<span class="scl-sep"></span>`;
+    }
+    // Leave-type legend — visible to ALL users
+    html += `<span class="scl-item" style="background:rgba(192,132,252,.1);border-color:rgba(192,132,252,.35);color:#c084fc;">● Pre-Approved Leave</span>`;
+    html += `<span class="scl-item" style="background:rgba(251,146,60,.1);border-color:rgba(251,146,60,.35);color:#fb923c;">● Sick Leave</span>`;
+    html += `<span class="scl-item" style="background:rgba(163,230,53,.1);border-color:rgba(163,230,53,.35);color:#a3e635;">● Half Day</span>`;
+    legendItems.innerHTML = html;
+  }
+
+  const allDates = getMonthDates(ym);
+  const weeks    = splitIntoWeeks(allDates);
+  const container = document.getElementById('schedWeekBlocks');
+  if(!container) return;
+
+  if(!S.shiftTypes.length){
+    container.innerHTML = `<div class="empty"><div class="ico">📋</div><h3>No shift types found</h3><p>Run the SQL seed to add default shifts.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = weeks.map((weekDates, wi)=>{
+    const weekStart = new Date(weekDates[0]+'T00:00:00');
+    const weekEnd   = new Date(weekDates[weekDates.length-1]+'T00:00:00');
+    const fmt = d => d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const weekLabel = `Week ${wi+1} &nbsp;·&nbsp; ${fmt(weekStart)} – ${fmt(weekEnd)}`;
+
+    const rows = [];
+    for(const st of S.shiftTypes){
+      const cc = shiftColorMap[st.id] || '';
+      const cells = weekDates.map(d=>{
+        const names = getNamesForShift(d, st.id);
+        const ctx = {type:'shift', date:d, shiftTypeId:st.id, leaveType:null};
+        return `<td class="${isToday(d)?'today-col':''}">${renderNamePills(names,ctx,cc)}${addBtn(ctx)}</td>`;
+      }).join('');
+      rows.push(`<tr data-shiftid="${st.id}"><td class="td-label">${st.name}</td>${cells}</tr>`);
+
+      if(st.name==='PayPro & Batch Upload'){
+        const dayCells = weekDates.map(d=>{
+          const names = getNamesForLeave(d,'Dayoff');
+          const ctx = {type:'leave', date:d, shiftTypeId:null, leaveType:'Dayoff'};
+          return `<td class="${isToday(d)?'today-col':''}">${renderNamePills(names,ctx,'shift-dayoff')}${addBtn(ctx)}</td>`;
+        }).join('');
+        rows.push(`<tr class="row-dayoff"><td class="td-label">Dayoff</td>${dayCells}</tr>`);
+      }
+    }
+
+    const lvCells = weekDates.map(d=>{
+      // Merge all 3 leave types into one row, differentiated by pill color
+      const palNames = getNamesForLeave(d,'Pre Approved Leave');
+      const slNames  = getNamesForLeave(d,'Sick Leave');
+      const hdNames  = getNamesForLeave(d,'Half Day');
+
+      const palCtx = {type:'leave', date:d, shiftTypeId:null, leaveType:'Pre Approved Leave'};
+      const slCtx  = {type:'leave', date:d, shiftTypeId:null, leaveType:'Sick Leave'};
+      const hdCtx  = {type:'leave', date:d, shiftTypeId:null, leaveType:'Half Day'};
+
+      const combined =
+        renderNamePills(palNames, palCtx, 'shift-leave') +
+        renderNamePills(slNames,  slCtx,  'shift-sick')  +
+        renderNamePills(hdNames,  hdCtx,  'shift-halfday');
+
+      return `<td class="${isToday(d)?'today-col':''}">${combined}</td>`;
+    }).join('');
+    rows.push(`<tr class="row-leave"><td class="td-label">Pre-Approved Leave</td>${lvCells}</tr>`);
+
+    return `<div class="week-block">
+      <div class="week-block-label"><span>${weekLabel}</span></div>
+      <div class="sched-outer">
+        <table class="sched-table">
+          <thead>${buildWeekHeader(weekDates)}</thead>
+          <tbody>${rows.join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── RENDER PRE-APPROVED LEAVES (LIST VIEW) ───────────────────────────────
+function renderLeaveView(){
+  const el = document.getElementById('leaveMonthAnchor');
+  const ym = el && el.value ? el.value : new Date().toISOString().slice(0,7);
+  const [y,m] = ym.split('-').map(Number);
+  const label = document.getElementById('leaveMonthLabel');
+  if(label) label.textContent = MONTH_NAMES[m-1]+' '+y;
+
+  // Show/hide bulk delete button for admins
+  const bdlBtn = document.getElementById('bulkDeleteLeaveBtn');
+  if(bdlBtn) bdlBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+
+  const content = document.getElementById('leaveViewContent');
+
+  // All leaves for the selected month (all 3 types)
+  const LEAVE_TYPES = ['Pre Approved Leave','Sick Leave','Half Day'];
+  const LEAVE_META = {
+    'Pre Approved Leave': { label:'PAL',  tag:'pal', icon:'🌴', color:'#c084fc' },
+    'Sick Leave':         { label:'SL',   tag:'sl',  icon:'🤒', color:'#fb923c' },
+    'Half Day':           { label:'HD',   tag:'hd',  icon:'🌗', color:'#a3e635' },
+  };
+
+  const monthLeaves = S.leaveEntries.filter(e=>
+    LEAVE_TYPES.includes(e.leave_type) && e.schedule_date.startsWith(ym)
+  );
+
+  // Also get distinct months that have ANY leave so admin can navigate
+  const allLeaveMonths = [...new Set(
+    S.leaveEntries.filter(e=>LEAVE_TYPES.includes(e.leave_type)).map(e=>e.schedule_date.slice(0,7))
+  )].sort();
+
+  // Group by employee → { date → leave_type }
+  const byEmp = {};
+  monthLeaves.forEach(e=>{
+    if(!byEmp[e.employee_name]) byEmp[e.employee_name]=[];
+    byEmp[e.employee_name].push({date:e.schedule_date, type:e.leave_type});
+  });
+  Object.values(byEmp).forEach(arr=>arr.sort((a,b)=>a.date.localeCompare(b.date)));
+  const empNames = Object.keys(byEmp).sort();
+
+  // Quick-jump pills to months that have leaves
+  const monthJumps = allLeaveMonths.length > 1 ? `
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;">
+      <span style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;align-self:center;">Jump to:</span>
+      ${allLeaveMonths.map(mo=>{
+        const [my,mm]=mo.split('-').map(Number);
+        const isActive = mo===ym;
+        return `<button class="btn btn-ghost${isActive?' af':''}" style="padding:4px 10px;font-size:11px;"
+          onclick="document.getElementById('leaveMonthAnchor').value='${mo}';renderLeaveView();">
+          ${MONTH_NAMES[mm-1]} ${my}
+        </button>`;
+      }).join('')}
+    </div>` : '';
+
+  // Admin add-leave form — no min date restriction so future months work freely
+  const adminAdd = isAdmin ? `
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div class="card-title" style="margin:0;">➕ Add Leave</div>
+        <button class="btn btn-ghost" onclick="openYearlyLeaveModal()" style="font-size:12px;padding:7px 14px;border-color:rgba(192,132,252,.4);color:#c084fc;gap:5px;">
+          🗓 Yearly Planner
+        </button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:12px;align-items:end;flex-wrap:wrap;">
+        <div class="fg">
+          <label>Employee</label>
+          <select id="lvEmpSel" style="margin-top:6px;">
+            <option value="">— Select —</option>
+            ${S.employees.map(e=>`<option value="${e}">${e}</option>`).join('')}
+          </select>
+        </div>
+        <div class="fg">
+          <label>Leave Type</label>
+          <select id="lvType" style="margin-top:6px;">
+            <option value="Pre Approved Leave">🌴 Pre-Approved Leave</option>
+            <option value="Sick Leave">🤒 Sick Leave</option>
+            <option value="Half Day">🌗 Half Day</option>
+          </select>
+        </div>
+        <div class="fg"><label>From Date</label><input type="date" id="lvFrom" style="margin-top:6px;"></div>
+        <div class="fg"><label>To Date</label><input type="date" id="lvTo" style="margin-top:6px;"></div>
+        <button class="btn btn-primary" onclick="addLeaveRange()" style="white-space:nowrap;">Add Leave</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px;">💡 Use <strong>Yearly Planner</strong> to set leaves across multiple months and specific days in one go.</p>
+    </div>` : '';
+
+  if(!empNames.length){
+    content.innerHTML = adminAdd + monthJumps + `<div class="empty"><div class="ico">🌴</div><h3>No leaves for ${MONTH_NAMES[m-1]} ${y}</h3><p>${isAdmin?'Use the form above to add leaves for any date.':'Check another month or contact your admin.'}</p></div>`;
+    return;
+  }
+
+  // One row per employee: name | date chips inline (grouped by leave type)
+  const rows = empNames.map(emp=>{
+    const entries = byEmp[emp];
+    const chips = entries.map(({date:d, type:lt})=>{
+      const [dy,dm,dd] = d.split('-').map(Number);
+      const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      const monNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const dow = new Date(dy, dm-1, dd).getDay();
+      const displayDate = `${dayNames[dow]}, ${monNames[dm-1]} ${dd}`;
+      const meta = LEAVE_META[lt] || LEAVE_META['Pre Approved Leave'];
+      const ctx = {type:'leave', date:d, shiftTypeId:null, leaveType:lt};
+      const badge = `<span class="leave-type-tag ${meta.tag}">${meta.label}</span>`;
+      if(isAdmin){
+        const pid = '_p'+(++_pillId);
+        _pillRegistry[pid] = {name:emp, ctx};
+        return `<span class="leave-date-chip removable" data-pid="${pid}" title="Remove ${d} (${lt})" onclick="handlePillRemove(this)" style="border-color:${meta.color}33;">${meta.icon} ${displayDate}${badge} ×</span>`;
+      }
+      return `<span class="leave-date-chip" style="border-color:${meta.color}33;">${meta.icon} ${displayDate}${badge}</span>`;
+    }).join('');
+
+    // Counts per type
+    const pal = entries.filter(e=>e.type==='Pre Approved Leave').length;
+    const sl  = entries.filter(e=>e.type==='Sick Leave').length;
+    const hd  = entries.filter(e=>e.type==='Half Day').length;
+    const summary = [pal?`<span style="color:#c084fc">${pal} PAL</span>`:'', sl?`<span style="color:#fb923c">${sl} SL</span>`:'', hd?`<span style="color:#a3e635">${hd} HD</span>`:''].filter(Boolean).join(' · ');
+
+    return `<tr>
+      <td style="white-space:nowrap;min-width:200px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="leave-emp-avatar">${emp.charAt(0).toUpperCase()}</div>
+          <div>
+            <div style="font-weight:600;font-size:14px;">${emp}</div>
+            <div style="font-size:11px;font-family:'DM Mono',monospace;margin-top:2px;">${summary}</div>
+          </div>
+        </div>
+      </td>
+      <td style="line-height:2.2;">${chips}</td>
+    </tr>`;
+  }).join('');
+
+  const tableHtml = `
+    <div style="overflow-x:auto;border-radius:16px;border:1px solid rgba(167,139,250,.25);">
+      <table class="leave-list-table">
+        <thead><tr>
+          <th style="min-width:200px;">Employee</th>
+          <th>Leaves — ${MONTH_NAMES[m-1]} ${y} &nbsp;
+            <span class="leave-type-tag pal">PAL</span>
+            <span class="leave-type-tag sl">SL</span>
+            <span class="leave-type-tag hd">HD</span>
+          </th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+
+  content.innerHTML = adminAdd + monthJumps + tableHtml;
+}
+
+async function addLeaveRange(){
+  const emp       = document.getElementById('lvEmpSel').value;
+  const leaveTypeSel = document.getElementById('lvType');
+  const leaveType = leaveTypeSel ? leaveTypeSel.value : 'Pre Approved Leave';
+  const from      = document.getElementById('lvFrom').value;
+  const to        = document.getElementById('lvTo').value;
+  if(!emp){ showToast('Select an employee'); return; }
+  if(!from||!to){ showToast('Select start and end dates'); return; }
+  if(to<from){ showToast('End must be on or after start'); return; }
+
+  function dateStrings(fromStr, toStr){
+    const result = [];
+    let [y,m,d] = fromStr.split('-').map(Number);
+    while(true){
+      const ds = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      result.push(ds);
+      if(ds===toStr) break;
+      d++;
+      const maxDay = new Date(y,m,0).getDate();
+      if(d>maxDay){ d=1; m++; }
+      if(m>12){ m=1; y++; }
+      if(result.length>400) break;
+    }
+    return result;
+  }
+
+  const dates = dateStrings(from, to);
+  const existing = S.leaveEntries.filter(e=>e.leave_type===leaveType&&e.employee_name===emp).map(e=>e.schedule_date);
+  const toInsert = dates.filter(d=>!existing.includes(d));
+  if(!toInsert.length){ showToast('All dates already added'); return; }
+
+  // Quota check per year for PAL (15) and SL (10); Half Day has no cap
+  const maxForType = leaveType==='Pre Approved Leave' ? MAX_VL : leaveType==='Sick Leave' ? MAX_SL : null;
+  if(maxForType !== null){
+    const byYear = {};
+    toInsert.forEach(d=>{ const yr=d.slice(0,4); byYear[yr]=(byYear[yr]||0)+1; });
+    for(const [yr, cnt] of Object.entries(byYear)){
+      const usedCount = S.leaveEntries.filter(e=>e.leave_type===leaveType&&e.employee_name===emp&&e.schedule_date.startsWith(yr)).length;
+      if(usedCount + cnt > maxForType){
+        const typeName = leaveType==='Pre Approved Leave'?'pre-approved':'sick';
+        showToast(`⚠ ${emp} reached the maximum ${maxForType} ${typeName} leaves for ${yr}.`, true);
+        return;
+      }
+    }
+  }
+
+  const {error} = await sb.from('leave_entries').insert(toInsert.map(d=>({schedule_date:d,employee_name:emp,leave_type:leaveType})));
+  if(error){ showToast('Error: '+error.message,true); return; }
+  const anchor = document.getElementById('leaveMonthAnchor');
+  if(anchor) anchor.value = from.slice(0,7);
+  const typeLabel = leaveType==='Pre Approved Leave'?'Pre-Approved Leave':leaveType==='Sick Leave'?'Sick Leave':'Half Day';
+  showToast(`✓ ${toInsert.length} ${typeLabel} day(s) added for ${emp}`);
+}
+
+// ─── YEARLY LEAVE PLANNER ─────────────────────────────────────────────────
+const _YL_MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const _YL_DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; // Mon-first, Sat=idx5, Sun=idx6
+const MAX_VL = 15;  // max pre-approved leaves per year
+const MAX_SL = 10;  // max sick leave per year (tracked for display only here)
+
+// Return count of Pre Approved Leave for emp in a given year
+function ylCountVL(emp, year){
+  if(!emp) return 0;
+  return S.leaveEntries.filter(e=>
+    e.leave_type==='Pre Approved Leave' &&
+    e.employee_name===emp &&
+    e.schedule_date.startsWith(String(year))
+  ).length;
+}
+
+function openYearlyLeaveModal(){
+  if(!isAdmin) return;
+
+  const empSel = document.getElementById('ylEmpSel');
+  empSel.innerHTML = '<option value="">— Select employee —</option>' +
+    S.employees.map(e=>`<option value="${e}">${e}</option>`).join('');
+
+  const curYear = new Date().getFullYear();
+  const yearSel = document.getElementById('ylYearSel');
+  yearSel.innerHTML = Array.from({length: 2050 - (curYear-1) + 1}, (_,i)=> curYear-1+i)
+    .map(y=>`<option value="${y}"${y===curYear?' selected':''}>${y}</option>`).join('');
+
+  ylBuildMonthPills();
+  document.getElementById('ylDateGrids').innerHTML = '';
+  document.getElementById('ylPreview').textContent = '';
+  document.getElementById('ylQuotaBar').style.display = 'none';
+
+  document.getElementById('yearlyLeaveModal').classList.add('open');
+}
+
+function closeYearlyLeaveModal(){
+  document.getElementById('yearlyLeaveModal').classList.remove('open');
+}
+document.getElementById('yearlyLeaveModal').addEventListener('click', function(e){ if(e.target===this) closeYearlyLeaveModal(); });
+
+function ylOnEmpOrYearChange(){
+  ylUpdateQuota();
+  ylBuildDateGrids();
+  ylRefreshPreview();
+}
+
+function ylUpdateQuota(){
+  const emp  = document.getElementById('ylEmpSel').value;
+  const year = parseInt(document.getElementById('ylYearSel').value);
+  const bar  = document.getElementById('ylQuotaBar');
+  if(!emp){ bar.style.display='none'; return; }
+  bar.style.display='flex';
+
+  const usedVL  = ylCountVL(emp, year);
+  const newSel  = [...document.querySelectorAll('#ylDateGrids .yl-day.on:not(.existing)')].length;
+  const totalVL = usedVL + newSel;
+
+  const usedSL = S.leaveEntries.filter(e=>
+    e.leave_type==='Sick Leave' && e.employee_name===emp && e.schedule_date.startsWith(String(year))
+  ).length;
+
+  // VL bar
+  const vlPct = Math.min(100, Math.round(totalVL/MAX_VL*100));
+  document.getElementById('ylVlNums').textContent = `${totalVL} / ${MAX_VL}`;
+  const vlFill = document.getElementById('ylVlFill');
+  vlFill.style.width = vlPct+'%';
+  vlFill.className = 'yl-quota-fill vl' + (totalVL>MAX_VL?' over':'');
+
+  // SL bar
+  const slPct = Math.min(100, Math.round(usedSL/MAX_SL*100));
+  document.getElementById('ylSlNums').textContent = `${usedSL} / ${MAX_SL}`;
+  const slFill = document.getElementById('ylSlFill');
+  slFill.style.width = slPct+'%';
+  slFill.className = 'yl-quota-fill sl' + (usedSL>MAX_SL?' over':'');
+}
+
+function ylBuildMonthPills(){
+  const el = document.getElementById('ylMonthPills');
+  if(!el) return;
+  el.innerHTML = _YL_MON.map((name,i)=>
+    `<div class="yl-mp" data-mi="${i}" onclick="ylToggleMonth(this)">${name}</div>`
+  ).join('');
+}
+
+function ylToggleMonth(el){
+  el.classList.toggle('on');
+  ylBuildDateGrids();
+  ylRefreshPreview();
+}
+
+function ylBuildMonthGrid(){
+  ylBuildDateGrids();
+  ylRefreshPreview();
+}
+
+function ylBuildDateGrids(){
+  const year = parseInt(document.getElementById('ylYearSel').value);
+  const emp  = document.getElementById('ylEmpSel').value;
+  const selectedMonths = [...document.querySelectorAll('#ylMonthPills .yl-mp.on')]
+    .map(el=>parseInt(el.dataset.mi));
+
+  const existingDates = new Set(
+    S.leaveEntries
+      .filter(e=>e.leave_type==='Pre Approved Leave' && (!emp || e.employee_name===emp))
+      .map(e=>e.schedule_date)
+  );
+
+  const gridsEl = document.getElementById('ylDateGrids');
+  if(!selectedMonths.length){ gridsEl.innerHTML=''; return; }
+
+  gridsEl.innerHTML = selectedMonths.map(mi=>{
+    const monthName = _YL_MON[mi];
+    const daysInMonth = new Date(year, mi+1, 0).getDate();
+    const firstDow = new Date(year, mi, 1).getDay();
+    const firstDowMon = (firstDow + 6) % 7; // Mon=0 … Sun=6
+
+    const blanks = Array(firstDowMon).fill('<div class="yl-day empty"></div>');
+    const days = [];
+    for(let d=1; d<=daysInMonth; d++){
+      const dateStr = `${year}-${String(mi+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const dow = new Date(year, mi, d).getDay(); // 0=Sun, 6=Sat
+      const isSun = dow===0, isSat = dow===6;
+      const isExisting = existingDates.has(dateStr);
+      const cls = ['yl-day', isSun?'sun':'', isSat?'sat':'', isExisting?'existing':''].filter(Boolean).join(' ');
+      days.push(`<div class="${cls}" data-date="${dateStr}" title="${isExisting?'Already on leave':dateStr}" onclick="ylToggleDay(this)">${d}</div>`);
+    }
+
+    // DOW headers Mon-first; Sat=index5, Sun=index6
+    const dowHeaders = _YL_DOW.map((d,i)=>{
+      const cls = i===5?'yl-dow-hdr sat':i===6?'yl-dow-hdr sun':'yl-dow-hdr';
+      return `<div class="${cls}">${d}</div>`;
+    }).join('');
+
+    return `<div class="yl-month-block" data-mi="${mi}">
+      <div class="yl-month-hdr">
+        <span class="yl-month-hdr-name">${monthName} ${year}</span>
+        <div class="yl-month-hdr-actions">
+          <button class="yl-hdr-btn" onclick="ylSelectAll(${mi})">Select All</button>
+          <button class="yl-hdr-btn" onclick="ylClearMonth(${mi})">Clear</button>
+        </div>
+      </div>
+      <div class="yl-cal-wrap">
+        <div class="yl-day-grid">
+          ${dowHeaders}${blanks.join('')}${days.join('')}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function ylToggleDay(el){
+  if(el.classList.contains('existing')) return;
+  const emp  = document.getElementById('ylEmpSel').value;
+  const year = parseInt(document.getElementById('ylYearSel').value);
+  const usedVL = ylCountVL(emp, year);
+  const selCount = [...document.querySelectorAll('#ylDateGrids .yl-day.on:not(.existing)')].length;
+
+  if(!el.classList.contains('on') && emp && (usedVL + selCount) >= MAX_VL){
+    showToast(`⚠ ${emp} has reached the maximum ${MAX_VL} pre-approved leaves this year`, true);
+    return;
+  }
+  el.classList.toggle('on');
+  ylUpdateQuota();
+  ylRefreshPreview();
+}
+
+function ylSelectAll(mi){
+  const emp  = document.getElementById('ylEmpSel').value;
+  const year = parseInt(document.getElementById('ylYearSel').value);
+  const usedVL = ylCountVL(emp, year);
+  const days = [...document.querySelectorAll(`.yl-month-block[data-mi="${mi}"] .yl-day:not(.empty):not(.existing):not(.on)`)];
+
+  let selCount = [...document.querySelectorAll('#ylDateGrids .yl-day.on:not(.existing)')].length;
+  for(const d of days){
+    if(emp && (usedVL + selCount) >= MAX_VL) break;
+    d.classList.add('on');
+    selCount++;
+  }
+  ylUpdateQuota();
+  ylRefreshPreview();
+}
+
+function ylClearMonth(mi){
+  document.querySelectorAll(`.yl-month-block[data-mi="${mi}"] .yl-day.on`)
+    .forEach(el=>el.classList.remove('on'));
+  ylUpdateQuota();
+  ylRefreshPreview();
+}
+
+function ylRefreshPreview(){
+  const selected = [...document.querySelectorAll('#ylDateGrids .yl-day.on:not(.existing)')];
+  const emp  = document.getElementById('ylEmpSel').value;
+  const year = parseInt(document.getElementById('ylYearSel').value);
+  const el   = document.getElementById('ylPreview');
+  if(!el) return;
+  if(!selected.length){ el.textContent=''; el.style.color=''; return; }
+
+  const usedVL = ylCountVL(emp, year);
+  const totalVL = usedVL + selected.length;
+  const overLimit = emp && totalVL > MAX_VL;
+
+  const byMonth = {};
+  selected.forEach(d=>{ const mo=d.dataset.date.slice(0,7); byMonth[mo]=(byMonth[mo]||0)+1; });
+  const summary = Object.entries(byMonth).map(([mo,cnt])=>{
+    const [,m]=mo.split('-').map(Number); return `${_YL_MON[m-1]}: ${cnt}d`;
+  }).join(' · ');
+
+  if(overLimit){
+    el.textContent = `⚠ ${emp} reached the maximum ${MAX_VL} pre-approved leaves this year. Reduce selection.`;
+    el.style.color = 'var(--red)';
+  } else {
+    el.textContent = `${selected.length} day(s) selected${emp?' for '+emp:''} — ${summary}`;
+    el.style.color = '';
+  }
+}
+
+async function saveYearlyLeave(){
+  if(!isAdmin) return;
+  const emp  = document.getElementById('ylEmpSel').value;
+  const year = parseInt(document.getElementById('ylYearSel').value);
+  if(!emp){ showToast('Select an employee'); return; }
+
+  const selectedDays = [...document.querySelectorAll('#ylDateGrids .yl-day.on:not(.existing)')]
+    .map(el=>el.dataset.date).filter(Boolean);
+  if(!selectedDays.length){ showToast('Select at least one day'); return; }
+
+  // Quota check
+  const usedVL = ylCountVL(emp, year);
+  if(usedVL + selectedDays.length > MAX_VL){
+    showToast(`⚠ ${emp} reached the maximum ${MAX_VL} pre-approved leaves this year. Please reduce your selection.`, true);
+    return;
+  }
+
+  const existing = new Set(
+    S.leaveEntries.filter(e=>e.leave_type==='Pre Approved Leave'&&e.employee_name===emp).map(e=>e.schedule_date)
+  );
+  const toInsert = selectedDays.filter(d=>!existing.has(d))
+    .map(d=>({ schedule_date:d, employee_name:emp, leave_type:'Pre Approved Leave' }));
+
+  if(!toInsert.length){ showToast('All selected dates already exist'); return; }
+
+  showToast('Saving…');
+  for(let i=0;i<toInsert.length;i+=500){
+    const {error} = await sb.from('leave_entries').insert(toInsert.slice(i,i+500));
+    if(error){ showToast('Error: '+error.message, true); return; }
+  }
+  const earliest = toInsert.map(r=>r.schedule_date).sort()[0].slice(0,7);
+  const anchor = document.getElementById('leaveMonthAnchor');
+  if(anchor) anchor.value = earliest;
+  showToast(`✓ Added ${toInsert.length} leave day(s) for ${emp}`);
+  closeYearlyLeaveModal();
+}
+
+// ─── BULK DELETE LEAVE MODAL ──────────────────────────────────────────────
+function openBulkDeleteLeaveModal(){
+  if(!isAdmin) return;
+  const empSel = document.getElementById('bdlEmpSel');
+  empSel.innerHTML = '<option value="">— All employees —</option>' +
+    S.employees.map(e=>`<option value="${e}">${e}</option>`).join('');
+  document.getElementById('bdlScope').value = 'month';
+  document.getElementById('bdlType').value  = '';
+  bdlRefresh();
+  document.getElementById('bulkDeleteLeaveModal').classList.add('open');
+}
+
+function closeBulkDeleteLeaveModal(){
+  document.getElementById('bulkDeleteLeaveModal').classList.remove('open');
+}
+document.getElementById('bulkDeleteLeaveModal').addEventListener('click', function(e){ if(e.target===this) closeBulkDeleteLeaveModal(); });
+
+function bdlRefresh(){
+  const leaveType = document.getElementById('bdlType').value;
+  const emp   = document.getElementById('bdlEmpSel').value;
+  const scope = document.getElementById('bdlScope').value;
+  const ym    = document.getElementById('leaveMonthAnchor').value || new Date().toISOString().slice(0,7);
+  const [y]   = ym.split('-').map(Number);
+  const ALL_LEAVE_TYPES = ['Pre Approved Leave','Sick Leave','Half Day'];
+
+  let entries = S.leaveEntries.filter(e=> leaveType ? e.leave_type===leaveType : ALL_LEAVE_TYPES.includes(e.leave_type));
+  if(emp) entries = entries.filter(e=>e.employee_name===emp);
+  if(scope==='month') entries = entries.filter(e=>e.schedule_date.startsWith(ym));
+  else if(scope==='year') entries = entries.filter(e=>e.schedule_date.startsWith(String(y)));
+
+  // Break down counts by type for summary
+  const palCnt = entries.filter(e=>e.leave_type==='Pre Approved Leave').length;
+  const slCnt  = entries.filter(e=>e.leave_type==='Sick Leave').length;
+  const hdCnt  = entries.filter(e=>e.leave_type==='Half Day').length;
+  const breakdown = [
+    palCnt ? `<span style="color:#c084fc">${palCnt} PAL</span>` : '',
+    slCnt  ? `<span style="color:#fb923c">${slCnt} SL</span>`   : '',
+    hdCnt  ? `<span style="color:#a3e635">${hdCnt} HD</span>`   : '',
+  ].filter(Boolean).join(' · ');
+
+  const empStr   = emp || 'all employees';
+  const scopeStr = scope==='month'?`${MONTH_NAMES[parseInt(ym.split('-')[1])-1]} ${y}`:scope==='year'?`year ${y}`:'all time';
+  document.getElementById('bdlSummary').innerHTML =
+    `Found <strong style="color:var(--text)">${entries.length}</strong> record(s) for <strong style="color:var(--accent)">${empStr}</strong> in <strong style="color:var(--text)">${scopeStr}</strong>.` +
+    (breakdown ? `<br><span style="font-size:11px;margin-top:4px;display:block;">${breakdown}</span>` : '') +
+    (entries.length ? `<br><span style="font-size:11px;color:var(--red);margin-top:4px;display:block;">⚠ This action cannot be undone.</span>` : '');
+}
+
+async function executeBulkDeleteLeave(){
+  if(!isAdmin) return;
+  const leaveType = document.getElementById('bdlType').value;
+  const emp   = document.getElementById('bdlEmpSel').value;
+  const scope = document.getElementById('bdlScope').value;
+  const ym    = document.getElementById('leaveMonthAnchor').value || new Date().toISOString().slice(0,7);
+  const [y,m] = ym.split('-').map(Number);
+  const ALL_LEAVE_TYPES = ['Pre Approved Leave','Sick Leave','Half Day'];
+
+  // Delete each matching type (Supabase v2 doesn't support 'in' on delete easily, so loop)
+  const typesToDelete = leaveType ? [leaveType] : ALL_LEAVE_TYPES;
+  showToast('Deleting…');
+  for(const lt of typesToDelete){
+    let q = sb.from('leave_entries').delete().eq('leave_type', lt);
+    if(emp) q = q.eq('employee_name', emp);
+    if(scope==='month'){
+      const lastDay = new Date(y,m,0).getDate();
+      q = q.gte('schedule_date',`${ym}-01`).lte('schedule_date',`${ym}-${String(lastDay).padStart(2,'0')}`);
+    } else if(scope==='year'){
+      q = q.gte('schedule_date',`${y}-01-01`).lte('schedule_date',`${y}-12-31`);
+    }
+    const {error} = await q;
+    if(error){ showToast('Error: '+error.message, true); return; }
+  }
+  showToast('✓ Leave records deleted');
+  closeBulkDeleteLeaveModal();
+}
+
+// ─── BULK ASSIGN MODAL ────────────────────────────────────────────────────
+let _bulkMode = 'shift';
+let _bulkWeeks = [];
+let _bulkSelectedWeeks = new Set(); // multi-week support
+let _bulkMonthDates = [];
+// PayPro period state (mirrors shift logic)
+let _ppWeeks = [];
+let _ppSelectedWeeks = new Set();
+
+const DOW_FULL = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const DOW_FULL_ISO = [1,2,3,4,5,6,0]; // JS .getDay() values for Mon-Sun display order
+const DOW_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function setBulkMode(mode){
+  _bulkMode = mode;
+  document.getElementById('bulkModeShift').classList.toggle('active',   mode==='shift');
+  document.getElementById('bulkModePaypro').classList.toggle('active',  mode==='paypro');
+  document.getElementById('bulkModeDayoff').classList.toggle('active',  mode==='dayoff');
+  document.getElementById('bulkShiftSection').style.display   = mode==='shift'   ? 'block' : 'none';
+  document.getElementById('bulkPayproSection').style.display  = mode==='paypro'  ? 'block' : 'none';
+  document.getElementById('bulkDayoffSection').style.display  = mode==='dayoff'  ? 'block' : 'none';
+
+  const counterEl = document.getElementById('bulkEmpCounter');
+  if(mode==='paypro'){
+    counterEl.style.display = 'inline';
+    counterEl.textContent = '0 / 2 selected';
+    document.getElementById('bulkModalSub').textContent = 'Assign up to 2 employees to PayPro & Batch Upload — select a period and specific days.';
+  } else {
+    counterEl.style.display = 'none';
+    document.getElementById('bulkModalSub').textContent = mode==='shift'
+      ? 'Assign employees to a shift — select a period and specific days.'
+      : 'Mark employees as Day Off — select days of the week (applies to whole month).';
+  }
+
+  if(mode==='paypro'){
+    buildPayproDayChecks();
+  }
+  if(mode==='dayoff') updateDowPreview();
+  refreshBulkEmployees();
+}
+
+// Multi-week toggle — clicking a week pill adds/removes it from selection set
+function toggleBulkWeek(idx){
+  if(_bulkSelectedWeeks.has(idx)){
+    if(_bulkSelectedWeeks.size === 1) return; // must have at least 1
+    _bulkSelectedWeeks.delete(idx);
+  } else {
+    _bulkSelectedWeeks.add(idx);
+  }
+  // Update pill visuals
+  document.querySelectorAll('.bwt').forEach((el,i)=>el.classList.toggle('active', _bulkSelectedWeeks.has(i)));
+  // Rebuild day checkboxes based on combined selected week dates
+  buildShiftDayChecks();
+  refreshBulkEmployees();
+}
+
+function toggleBdc(el){
+  el.classList.toggle('on');
+  refreshBulkEmployees();
+}
+
+function toggleBdp(el){
+  el.classList.toggle('on');
+  updateDowPreview();
+  refreshBulkEmployees();
+}
+
+function buildShiftDayChecks(){
+  // Collect all dates from all selected weeks, deduplicated and sorted
+  const allSelected = [];
+  const seen = new Set();
+  _bulkWeeks.forEach((wk, i)=>{
+    if(!_bulkSelectedWeeks.has(i)) return;
+    wk.forEach(d=>{ if(!seen.has(d)){ seen.add(d); allSelected.push(d); } });
+  });
+  allSelected.sort();
+
+  const el = document.getElementById('bulkDayChecks');
+  if(!el) return;
+  el.innerHTML = allSelected.map(d=>{
+    const dow = new Date(d+'T00:00:00').getDay();
+    const dayLabel = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dow];
+    const cls = dow===0?'sun':dow===6?'sat':'';
+    return `<label class="bdc on ${cls}" title="${d}">
+      <input type="checkbox" checked style="display:none;" onchange="toggleBdc(this.parentElement)">
+      ${dayLabel} ${new Date(d+'T00:00:00').getDate()}
+    </label>`;
+  }).join('');
+}
+
+function getSelectedShiftDates(){
+  return [...document.querySelectorAll('#bulkDayChecks .bdc.on')]
+    .map(el=>el.title).filter(Boolean);
+}
+
+// ── PayPro period/day helpers ──────────────────────────────────────────────
+function togglePayproWeek(idx){
+  if(_ppSelectedWeeks.has(idx)){
+    if(_ppSelectedWeeks.size === 1) return;
+    _ppSelectedWeeks.delete(idx);
+  } else {
+    _ppSelectedWeeks.add(idx);
+  }
+  document.querySelectorAll('.ppwt').forEach((el,i)=>el.classList.toggle('active', _ppSelectedWeeks.has(i)));
+  buildPayproDayChecks();
+  refreshBulkEmployees();
+}
+
+function togglePpdc(el){
+  el.classList.toggle('on');
+  refreshBulkEmployees();
+}
+
+function buildPayproDayChecks(){
+  // Build period tabs if not yet rendered
+  const tabsEl = document.getElementById('bulkPayproWeekTabs');
+  if(tabsEl && !tabsEl.children.length){
+    const ym = getSelectedYearMonth();
+    const [y,m] = ym.split('-').map(Number);
+    const monthName = ['January','February','March','April','May','June','July','August','September','October','November','December'][m-1];
+    const lastDay = new Date(y,m,0).getDate();
+    _ppWeeks = [
+      _bulkMonthDates.filter(d=>{ const day=parseInt(d.slice(8)); return day>=1&&day<=15; }),
+      _bulkMonthDates.filter(d=>{ const day=parseInt(d.slice(8)); return day>=16; })
+    ];
+    _ppSelectedWeeks = new Set([0]);
+    tabsEl.innerHTML = [
+      { label: `1st – 15th`, sub: `${monthName} 1–15` },
+      { label: `16th – ${lastDay}th`, sub: `${monthName} 16–${lastDay}` }
+    ].map((p,i)=>`
+      <div class="bwt ppwt${i===0?' active':''}" onclick="togglePayproWeek(${i})">
+        ${p.label} <span style="font-size:10px;opacity:.7;">${p.sub}</span>
+      </div>`).join('');
+  }
+
+  // Collect all dates from selected PayPro periods — ALL deselected by default
+  const allSelected = [];
+  const seen = new Set();
+  _ppWeeks.forEach((wk, i)=>{
+    if(!_ppSelectedWeeks.has(i)) return;
+    wk.forEach(d=>{ if(!seen.has(d)){ seen.add(d); allSelected.push(d); } });
+  });
+  allSelected.sort();
+
+  const el = document.getElementById('bulkPayproDayChecks');
+  if(!el) return;
+  // All deselected by default (no 'on' class)
+  el.innerHTML = allSelected.map(d=>{
+    const dow = new Date(d+'T00:00:00').getDay();
+    const dayLabel = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dow];
+    const cls = dow===0?'sun':dow===6?'sat':'';
+    return `<label class="bdc ${cls}" title="${d}">
+      <input type="checkbox" style="display:none;" onchange="togglePpdc(this.parentElement)">
+      ${dayLabel} ${new Date(d+'T00:00:00').getDate()}
+    </label>`;
+  }).join('');
+}
+
+function getSelectedPayproDates(){
+  return [...document.querySelectorAll('#bulkPayproDayChecks .bdc.on')]
+    .map(el=>el.title).filter(Boolean);
+}
+
+function getActiveDates(){
+  if(_bulkMode==='shift')  return getSelectedShiftDates();
+  if(_bulkMode==='paypro') return getSelectedPayproDates();
+  return getSelectedDowDates();
+}
+  const el = document.getElementById('bulkDowPills');
+  if(!el) return;
+  // Display Mon-Sun order; default ALL deselected
+  el.innerHTML = DOW_FULL.map((name,i)=>{
+    const jsDay = DOW_FULL_ISO[i]; // actual JS .getDay() value
+    const cls = jsDay===0?'sun':jsDay===6?'sat':'';
+    return `<div class="bdp ${cls}" data-dow="${jsDay}" onclick="toggleBdp(this)">${name}</div>`;
+  }).join('');
+}
+
+function getSelectedDowDates(){
+  const selectedDows = [...document.querySelectorAll('#bulkDowPills .bdp.on')].map(el=>parseInt(el.dataset.dow));
+  return _bulkMonthDates.filter(d=>{
+    const dow = new Date(d+'T00:00:00').getDay();
+    return selectedDows.includes(dow);
+  });
+}
+
+function updateDowPreview(){
+  const dates = getSelectedDowDates();
+  const el = document.getElementById('bulkDowDatePreview');
+  if(!el) return;
+  if(!dates.length){ el.textContent = 'No days selected'; return; }
+  const preview = dates.slice(0,6).map(d=>{
+    const [y,m,day]=d.split('-').map(Number);
+    return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]} ${day}`;
+  }).join(', ');
+  el.textContent = `${dates.length} date(s): ${preview}${dates.length>6?'…':''}`;
+}
+
+function getActiveDates(){
+  if(_bulkMode==='shift') return getSelectedShiftDates();
+  return getSelectedDowDates();
+}
+
+function refreshBulkEmployees(){
+  const grid = document.getElementById('bulkEmpGrid');
+  if(!grid) return;
+  const dates = getActiveDates();
+
+  if(_bulkMode === 'shift' || _bulkMode === 'paypro'){
+    let shiftId, shiftObj, isPayPro;
+    if(_bulkMode === 'paypro'){
+      // Find PayPro shift type
+      shiftObj = S.shiftTypes.find(s=>s.name==='PayPro & Batch Upload');
+      shiftId = shiftObj ? shiftObj.id : null;
+      isPayPro = true;
+    } else {
+      shiftId = parseInt(document.getElementById('bulkShiftSel').value);
+      shiftObj = S.shiftTypes.find(s=>s.id===shiftId);
+      isPayPro = shiftObj && shiftObj.name === 'PayPro & Batch Upload';
+    }
+
+    // Count currently selected in paypro mode
+    const selCount = _bulkMode==='paypro'
+      ? [...grid.querySelectorAll('.ecc.on')].length : 0;
+    const counterEl = document.getElementById('bulkEmpCounter');
+    if(_bulkMode==='paypro' && counterEl) counterEl.textContent = `${selCount} / 2 selected`;
+
+    grid.innerHTML = S.employees.map(emp=>{
+      let takenLabel = null;
+      if(!isPayPro){
+        for(const st of S.shiftTypes){
+          if(st.id === shiftId) continue;
+          if(dates.some(d => getNamesForShift(d, st.id).includes(emp))){
+            takenLabel = st.name; break;
+          }
+        }
+      }
+      if(!takenLabel && dates.some(d => getNamesForLeave(d,'Dayoff').includes(emp))){
+        takenLabel = 'Day Off';
+      }
+      if(!takenLabel && dates.some(d => ['Pre Approved Leave','Sick Leave','Half Day'].some(lt=>getNamesForLeave(d,lt).includes(emp)))){
+        takenLabel = 'On Leave';
+      }
+      const alreadyThisShift = shiftId && dates.some(d => getNamesForShift(d, shiftId).includes(emp));
+      const conflictDisabled = !!takenLabel;
+      // For paypro: also disable employees if 2 already selected and this one is not selected
+      const alreadyOn = alreadyThisShift && !conflictDisabled;
+
+      let badgeStyle = '';
+      if(takenLabel==='Day Off') badgeStyle = 'background:rgba(249,168,212,.12);border-color:rgba(249,168,212,.35);color:#f9a8d4;';
+      else if(takenLabel==='On Leave') badgeStyle = 'background:rgba(192,132,252,.12);border-color:rgba(192,132,252,.35);color:#c084fc;';
+      const badge = conflictDisabled
+        ? `<span class="shift-label-badge" style="${badgeStyle}">${takenLabel.length>14?takenLabel.slice(0,12)+'…':takenLabel}</span>` : '';
+      return `<div class="ecc${alreadyOn?' on':''}${conflictDisabled?' disabled-shift':''}"
+        data-emp="${emp.replace(/"/g,'&quot;')}"
+        onclick="${conflictDisabled?'':'toggleEcc(this)'}">
+        <div class="ck">${alreadyOn?'✓':''}</div>${emp}${badge}
+      </div>`;
+    }).join('');
+
+    // After rendering, re-apply paypro max-2 disabling
+    if(_bulkMode==='paypro') applyPayproMaxLimit();
+
+  } else {
+    // Dayoff mode
+    grid.innerHTML = S.employees.map(emp=>{
+      let takenLabel = null;
+      for(const st of S.shiftTypes){
+        if(dates.some(d => getNamesForShift(d, st.id).includes(emp))){
+          takenLabel = st.name; break;
+        }
+      }
+      if(!takenLabel && dates.some(d => ['Pre Approved Leave','Sick Leave','Half Day'].some(lt=>getNamesForLeave(d,lt).includes(emp)))){
+        takenLabel = 'On Leave';
+      }
+      const alreadyDayoff = dates.some(d => getNamesForLeave(d,'Dayoff').includes(emp));
+      const disabled = !!takenLabel;
+      let badgeStyle = '';
+      if(takenLabel==='On Leave') badgeStyle = 'background:rgba(192,132,252,.12);border-color:rgba(192,132,252,.35);color:#c084fc;';
+      const badge = disabled
+        ? `<span class="shift-label-badge" style="${badgeStyle}">${takenLabel.length>14?takenLabel.slice(0,12)+'…':takenLabel}</span>` : '';
+      const on = alreadyDayoff && !disabled;
+      return `<div class="ecc${on?' on':''}${disabled?' disabled-shift':''}"
+        data-emp="${emp.replace(/"/g,'&quot;')}"
+        onclick="${disabled?'':'toggleEcc(this)'}">
+        <div class="ck">${on?'✓':''}</div>${emp}${badge}
+      </div>`;
+    }).join('');
+  }
+}
+
+function applyPayproMaxLimit(){
+  const grid = document.getElementById('bulkEmpGrid');
+  if(!grid) return;
+  const all = [...grid.querySelectorAll('.ecc:not(.disabled-shift)')];
+  const selected = all.filter(el=>el.classList.contains('on'));
+  const counterEl = document.getElementById('bulkEmpCounter');
+  if(counterEl) counterEl.textContent = `${selected.length} / 2 selected`;
+  if(selected.length >= 2){
+    // Disable unselected tiles
+    all.forEach(el=>{
+      if(!el.classList.contains('on')){
+        el.classList.add('pp-maxed');
+        el.setAttribute('onclick','');
+      }
+    });
+  } else {
+    // Re-enable all non-conflict tiles
+    all.forEach(el=>{
+      el.classList.remove('pp-maxed');
+      const emp = el.dataset.emp;
+      if(emp) el.setAttribute('onclick','toggleEcc(this)');
+    });
+  }
+}
+
+function openBulkModal(){
+  if(!isAdmin) return;
+  const ym = getSelectedYearMonth();
+  const [y,m] = ym.split('-').map(Number);
+  const monthName = ['January','February','March','April','May','June','July','August','September','October','November','December'][m-1];
+
+  _bulkMonthDates = getMonthDates(ym);
+  const lastDay = new Date(y,m,0).getDate();
+
+  // Build two fixed periods: 1–15 and 16–end
+  _bulkWeeks = [
+    _bulkMonthDates.filter(d=>{ const day=parseInt(d.slice(8)); return day>=1&&day<=15; }),
+    _bulkMonthDates.filter(d=>{ const day=parseInt(d.slice(8)); return day>=16; })
+  ];
+  _bulkSelectedWeeks = new Set([0]); // default first period selected
+
+  // Period pills
+  const weekTabsEl = document.getElementById('bulkWeekTabs');
+  weekTabsEl.innerHTML = [
+    { label: `1st – 15th`, sub: `${monthName} 1–15` },
+    { label: `16th – ${lastDay}${lastDay===31?'st':lastDay===30?'th':lastDay===29?'th':'th'}`, sub: `${monthName} 16–${lastDay}` }
+  ].map((p,i)=>`
+    <div class="bwt${i===0?' active':''}" onclick="toggleBulkWeek(${i})">
+      ${p.label} <span style="font-size:10px;opacity:.7;">${p.sub}</span>
+    </div>`).join('');
+
+  // Day checkboxes for shift mode
+  buildShiftDayChecks();
+
+  // DOW pills for dayoff mode — all deselected by default
+  buildDowPills();
+  updateDowPreview();
+
+  // Reset PayPro section — tabs rebuild lazily on setBulkMode('paypro')
+  _ppWeeks = [
+    _bulkMonthDates.filter(d=>{ const day=parseInt(d.slice(8)); return day>=1&&day<=15; }),
+    _bulkMonthDates.filter(d=>{ const day=parseInt(d.slice(8)); return day>=16; })
+  ];
+  _ppSelectedWeeks = new Set([0]);
+  document.getElementById('bulkPayproWeekTabs').innerHTML = ''; // cleared, rebuilt on first switch
+
+  // Shift dropdown — exclude PayPro & Batch Upload
+  const sel = document.getElementById('bulkShiftSel');
+  sel.innerHTML = '<option value="">— Choose shift —</option>' +
+    S.shiftTypes
+      .filter(st => st.name !== 'PayPro & Batch Upload')
+      .map(st=>`<option value="${st.id}">${st.name}</option>`)
+      .join('');
+
+  // Reset to shift mode
+  _bulkMode = 'shift';
+  document.getElementById('bulkModeShift').classList.add('active');
+  document.getElementById('bulkModePaypro').classList.remove('active');
+  document.getElementById('bulkModeDayoff').classList.remove('active');
+  document.getElementById('bulkShiftSection').style.display   = 'block';
+  document.getElementById('bulkPayproSection').style.display  = 'none';
+  document.getElementById('bulkDayoffSection').style.display  = 'none';
+  document.getElementById('bulkModalSub').textContent = 'Assign employees to a shift — select a period and specific days.';
+  document.getElementById('bulkEmpCounter').style.display = 'none';
+
+  refreshBulkEmployees();
+  document.getElementById('bulkModal').classList.add('open');
+}
+
+function closeBulkModal(){ document.getElementById('bulkModal').classList.remove('open'); }
+document.getElementById('bulkModal').addEventListener('click',function(e){ if(e.target===this)closeBulkModal(); });
+
+async function saveBulkAssign(){
+  if(!isAdmin) return;
+  const dates = getActiveDates();
+  if(!dates.length){ showToast('Select at least one day'); return; }
+
+  const selEmps = [...document.querySelectorAll('#bulkEmpGrid .ecc.on')].map(el=>el.dataset.emp).filter(Boolean);
+  if(!selEmps.length){ showToast('Select at least one employee'); return; }
+
+  if(_bulkMode === 'paypro'){
+    if(selEmps.length > 2){ showToast('PayPro & Batch Upload allows a maximum of 2 employees'); return; }
+    const ppShift = S.shiftTypes.find(s=>s.name==='PayPro & Batch Upload');
+    if(!ppShift){ showToast('PayPro & Batch Upload shift type not found'); return; }
+    const rows = [];
+    for(const d of dates){
+      const existing = getNamesForShift(d, ppShift.id);
+      for(const emp of selEmps){
+        if(!existing.includes(emp)) rows.push({schedule_date:d, shift_type_id:ppShift.id, employee_name:emp});
+      }
+    }
+    if(!rows.length){ showToast('All entries already exist'); return; }
+    showToast('Saving…');
+    for(let i=0;i<rows.length;i+=500){
+      const {error} = await sb.from('schedule_entries').insert(rows.slice(i,i+500));
+      if(error){ showToast('Error: '+error.message,true); closeBulkModal(); return; }
+    }
+    showToast(`✓ Assigned ${rows.length} PayPro slot(s)`);
+
+  } else if(_bulkMode === 'shift'){
+    const shiftId = parseInt(document.getElementById('bulkShiftSel').value);
+    if(!shiftId){ showToast('Choose a shift type'); return; }
+    const rows = [];
+    for(const d of dates){
+      const existing = getNamesForShift(d, shiftId);
+      for(const emp of selEmps){
+        if(!existing.includes(emp)) rows.push({schedule_date:d, shift_type_id:shiftId, employee_name:emp});
+      }
+    }
+    if(!rows.length){ showToast('All entries already exist'); return; }
+    showToast('Saving…');
+    for(let i=0;i<rows.length;i+=500){
+      const {error} = await sb.from('schedule_entries').insert(rows.slice(i,i+500));
+      if(error){ showToast('Error: '+error.message,true); closeBulkModal(); return; }
+    }
+    showToast(`✓ Assigned ${rows.length} slot(s) to ${S.shiftTypes.find(s=>s.id===shiftId)?.name||'Shift'}`);
+
+  } else {
+    // Dayoff mode
+    const rows = [];
+    for(const d of dates){
+      const existing = getNamesForLeave(d,'Dayoff');
+      for(const emp of selEmps){
+        if(!existing.includes(emp)) rows.push({schedule_date:d, employee_name:emp, leave_type:'Dayoff'});
+      }
+    }
+    if(!rows.length){ showToast('All entries already exist'); return; }
+    showToast('Saving…');
+    for(let i=0;i<rows.length;i+=500){
+      const {error} = await sb.from('leave_entries').insert(rows.slice(i,i+500));
+      if(error){ showToast('Error: '+error.message,true); closeBulkModal(); return; }
+    }
+    showToast(`✓ Marked ${rows.length} day-off slot(s)`);
+  }
+  closeBulkModal();
+}
+
+// ─── SCHEDULE MODAL (single cell) ─────────────────────────────────────────
+function openSchedModal(ctx){
+  if(!isAdmin) return;
+  schedCtx = ctx;
+  const shiftObj = ctx.type==='shift' ? S.shiftTypes.find(s=>s.id===ctx.shiftTypeId) : null;
+  const title = shiftObj ? shiftObj.name : ctx.leaveType;
+  document.getElementById('schedModalTitle').textContent = title;
+  document.getElementById('schedModalSub').textContent   = fmtDate(ctx.date);
+
+  // Who is already in THIS cell
+  const assigned = ctx.type==='shift'
+    ? getNamesForShift(ctx.date, ctx.shiftTypeId)
+    : getNamesForLeave(ctx.date, ctx.leaveType);
+
+  // PayPro & Batch Upload is a special shift — employees CAN be on other shifts too, no conflict
+  const isPayPro = shiftObj && shiftObj.name === 'PayPro & Batch Upload';
+
+  // Build conflict maps (only for non-PayPro shifts)
+  const takenByShift  = {}; // empName → otherShiftName
+  const hasDayoff = new Set(); // empNames with dayoff on this date
+
+  if(ctx.type === 'shift' && !isPayPro){
+    for(const st of S.shiftTypes){
+      if(st.id === ctx.shiftTypeId) continue;
+      getNamesForShift(ctx.date, st.id).forEach(emp=>{
+        if(!takenByShift[emp]) takenByShift[emp] = st.name;
+      });
+    }
+  }
+
+  // Always check dayoff AND pre-approved leave conflicts (for all shifts)
+  if(ctx.type === 'shift'){
+    getNamesForLeave(ctx.date, 'Dayoff').forEach(emp => hasDayoff.add(emp));
+    // Also track pre-approved leave as a separate set
+  }
+  const hasPreLeave = new Set();
+  if(ctx.type === 'shift'){
+    ['Pre Approved Leave','Sick Leave','Half Day'].forEach(lt=>{
+      getNamesForLeave(ctx.date, lt).forEach(emp => hasPreLeave.add(emp));
+    });
+  }
+
+  document.getElementById('schedEmpGrid').innerHTML = S.employees.map(e=>{
+    const on = assigned.includes(e);
+    const shiftConflict = !on && takenByShift[e];
+    const dayoffConflict = !on && hasDayoff.has(e);
+    const leaveConflict  = !on && hasPreLeave.has(e);
+    const disabled = !!(shiftConflict || dayoffConflict || leaveConflict);
+
+    let badge = '';
+    if(shiftConflict)      badge = `<span class="shift-label-badge" title="In: ${takenByShift[e]}">in ${takenByShift[e].length>14?takenByShift[e].slice(0,12)+'…':takenByShift[e]}</span>`;
+    else if(dayoffConflict) badge = `<span class="shift-label-badge" style="background:rgba(249,168,212,.12);border-color:rgba(249,168,212,.35);color:#f9a8d4;" title="Has Day Off">Day Off</span>`;
+    else if(leaveConflict)  badge = `<span class="shift-label-badge" style="background:rgba(192,132,252,.12);border-color:rgba(192,132,252,.35);color:#c084fc;" title="On Pre-Approved Leave">On Leave</span>`;
+
+    return `<div class="ecc${on?' on':''}${disabled?' disabled-shift':''}"
+      data-emp="${e.replace(/"/g,'&quot;')}"
+      onclick="${disabled?'':'toggleEcc(this)'}">
+      <div class="ck">${on?'✓':''}</div>${e}${badge}
+    </div>`;
+  }).join('');
+
+  document.getElementById('schedModal').classList.add('open');
+}
+function closeSchedModal(){ document.getElementById('schedModal').classList.remove('open'); schedCtx=null; }
+document.getElementById('schedModal').addEventListener('click',function(e){ if(e.target===this)closeSchedModal(); });
+
+function toggleEcc(el){
+  el.classList.toggle('on');
+  el.querySelector('.ck').textContent = el.classList.contains('on') ? '✓' : '';
+  if(_bulkMode==='paypro') applyPayproMaxLimit();
+}
+
+async function saveSchedModal(){
+  if(!schedCtx||!isAdmin) return;
+  const ctx = schedCtx;
+  // Use data-emp attribute for accurate name extraction (avoids badge text contamination)
+  const selected = [...document.querySelectorAll('#schedEmpGrid .ecc.on')].map(el=>el.dataset.emp).filter(Boolean);
+  const current  = ctx.type==='shift' ? getNamesForShift(ctx.date,ctx.shiftTypeId) : getNamesForLeave(ctx.date,ctx.leaveType);
+  const toAdd    = selected.filter(e=>!current.includes(e));
+  const toRemove = current.filter(e=>!selected.includes(e));
+  try {
+    if(ctx.type==='shift'){
+      if(toAdd.length) await sb.from('schedule_entries').insert(toAdd.map(e=>({schedule_date:ctx.date,shift_type_id:ctx.shiftTypeId,employee_name:e})));
+      for(const e of toRemove) await sb.from('schedule_entries').delete().eq('schedule_date',ctx.date).eq('shift_type_id',ctx.shiftTypeId).eq('employee_name',e);
+    } else {
+      if(toAdd.length) await sb.from('leave_entries').insert(toAdd.map(e=>({schedule_date:ctx.date,employee_name:e,leave_type:ctx.leaveType})));
+      for(const e of toRemove) await sb.from('leave_entries').delete().eq('schedule_date',ctx.date).eq('employee_name',e).eq('leave_type',ctx.leaveType);
+    }
+    showToast('✓ Updated');
+  } catch(err){ showToast('Error: '+err.message,true); }
+  closeSchedModal();
+}
+
+async function removeSchedName(name, ctx){
+  if(!isAdmin) return;
+  try {
+    if(ctx.type==='shift'){
+      await sb.from('schedule_entries').delete().eq('schedule_date',ctx.date).eq('shift_type_id',ctx.shiftTypeId).eq('employee_name',name);
+    } else {
+      await sb.from('leave_entries').delete().eq('schedule_date',ctx.date).eq('employee_name',name).eq('leave_type',ctx.leaveType);
+    }
+    showToast('Removed: '+name);
+  } catch(err){ showToast('Error: '+err.message,true); }
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────
+function showToast(msg,err=false){
+  const t=document.createElement('div');
+  t.className='toast'+(err?' err':'');
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3500);
+}
+
+// ─── MIDNIGHT DATE RESET ─────────────────────────────────────────────────
+// At 00:00 every day: reset duty date pickers AND refresh all task badges
+function scheduleMidnightReset(){
+  const now = new Date();
+  const msUntilMidnight =
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0) - now;
+  setTimeout(()=>{
+    const today = td();
+    const df = document.getElementById('dutyFrom');
+    const dt = document.getElementById('dutyTo');
+    if(df) df.value = today;
+    if(dt) dt.value = today;
+    renderEmpCbs();
+    // Re-render everything so Past/Active badges update at midnight
+    renderAll();
+    scheduleMidnightReset(); // reschedule for next midnight
+  }, msUntilMidnight);
+}
+scheduleMidnightReset();
+
+
+(async function boot(){
+  const cfg=loadConfig();
+  if(cfg && cfg.url && cfg.key){
+    await initSupabase(cfg.url, cfg.key);
+  } else {
+    hideLoading();
+    document.getElementById('configScreen').style.display='flex';
+  }
+})();
+</script>
+</body>
+</html>
